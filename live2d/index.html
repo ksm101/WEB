@@ -120,6 +120,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--border);border-botto
         <h2>把 VTube Studio 模型拖進來</h2>
         <p>整個模型資料夾，或打包好的 .zip 都可以</p>
         <p style="font-size:13px;color:var(--muted)">資料夾裡要有 <b>.model3.json</b>、<b>.moc3</b> 和貼圖。<br>檔案只在你的瀏覽器裡讀取，不會上傳。</p>
+        <p style="margin-top:12px"><button class="primary" id="sampleQuick" style="pointer-events:auto">沒有模型？先用範例角色試試</button></p>
       </div>
     </div>
     <div class="pip" id="pip"><video id="video" playsinline muted></video><canvas id="overlay"></canvas><span class="tag" id="pipTag">相機</span></div>
@@ -139,6 +140,15 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--border);border-botto
         <input type="file" id="pickDir" webkitdirectory directory multiple>
         <input type="file" id="pickZip" accept=".zip,application/zip">
       </div>
+      <div class="row">
+        <select id="sampleSel" class="grow" aria-label="範例模型">
+          <option value="Haru">範例：Haru（有 8 個表情）</option>
+          <option value="Natori">範例：Natori（有表情）</option>
+          <option value="Hiyori">範例：Hiyori</option>
+          <option value="Mao">範例：Mao（Cubism 5）</option>
+        </select>
+        <button id="sampleBtn">載入範例</button>
+      </div>
       <div class="row" id="modelInfo" style="display:none">
         <span class="grow name" id="modelName"></span>
         <button id="resetView" title="把模型放回中間">置中</button>
@@ -146,7 +156,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--border);border-botto
       <div class="row" id="variantRow" style="display:none">
         <select id="variant" class="grow"></select>
       </div>
-      <p class="hint">在 VTube Studio 的模型清單按「開啟資料夾」就能找到模型資料夾（通常在 <code>StreamingAssets/Live2DModels</code> 裡）。手機不能選資料夾，請改用 .zip。</p>
+      <p class="hint">在 VTube Studio 的模型清單按「開啟資料夾」就能找到模型資料夾（通常在 <code>StreamingAssets/Live2DModels</code> 裡）。手機不能選資料夾，請改用 .zip。範例模型 © Live2D Inc.，依其免費素材授權使用。</p>
     </div>
 
     <div class="card">
@@ -350,8 +360,46 @@ const dirOf = (p) => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
 const join = (d, f) => norm((d ? d + '/' : '') + f);
 const baseName = (p) => p.slice(p.lastIndexOf('/') + 1);
 
-let loadedFiles = null;   // Map path -> Blob
-let urlCache = new Map(); // path -> objectURL
+/* 檔案來源：本機檔案（Map path -> Blob）或線上網址 */
+let src = null;
+function localSource(map) {
+  const cache = new Map();
+  return {
+    keys: () => map.keys(),
+    text: (p) => map.get(p).text(),
+    find(p) {
+      if (map.has(p)) return p;
+      const lower = p.toLowerCase();
+      for (const k of map.keys()) if (k.toLowerCase() === lower) return k;
+      return null;
+    },
+    url(p) {
+      let u = cache.get(p);
+      if (!u && map.has(p)) { u = URL.createObjectURL(map.get(p)); cache.set(p, u); }
+      return u || null;
+    },
+    dispose() { for (const u of cache.values()) URL.revokeObjectURL(u); cache.clear(); },
+  };
+}
+function remoteSource(root) {
+  const abs = (p) => new URL(p.split('/').map(encodeURIComponent).join('/'), root).href;
+  return {
+    keys: () => [],
+    text: async (p) => { const r = await fetch(abs(p)); if (!r.ok) throw new Error('下載失敗（' + r.status + '）：' + p); return r.text(); },
+    find: (p) => p,
+    url: abs,
+    dispose() {},
+  };
+}
+function setSource(s) { if (src) src.dispose(); src = s; }
+
+const SAMPLE_ROOT = 'https://cdn.jsdelivr.net/gh/Live2D/CubismWebSamples@5-r.4/Samples/Resources/';
+const SAMPLES = { Haru: 'Haru/Haru.model3.json', Natori: 'Natori/Natori.model3.json', Hiyori: 'Hiyori/Hiyori.model3.json', Mao: 'Mao/Mao.model3.json' };
+async function loadSample(name) {
+  setSource(remoteSource(SAMPLE_ROOT));
+  $('variantRow').style.display = 'none';
+  await loadModel(SAMPLES[name] || SAMPLES.Haru);
+}
 
 async function readEntryTree(entry, prefix, out) {
   if (entry.isFile) {
@@ -398,15 +446,16 @@ async function handleFiles(list) {
     toast('正在解壓縮…', false, 0);
     list = await unzip(zips[0].file);
   }
-  loadedFiles = new Map(list.map((f) => [norm(f.path), f.file]));
-  const settingsPaths = [...loadedFiles.keys()].filter((p) => /\.model3\.json$/i.test(p))
+  const map = new Map(list.map((f) => [norm(f.path), f.file]));
+  const settingsPaths = [...map.keys()].filter((p) => /\.model3\.json$/i.test(p))
     .sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b));
   if (!settingsPaths.length) {
-    if ([...loadedFiles.keys()].some((p) => /\.model\.json$/i.test(p)))
+    if ([...map.keys()].some((p) => /\.model\.json$/i.test(p)))
       toast('這是 Cubism 2 的舊格式模型，目前只支援 Cubism 3 以上（.model3.json）。', true, 8000);
     else toast('找不到 .model3.json，請選擇整個模型資料夾。', true, 6000);
     return;
   }
+  setSource(localSource(map));
   const sel = $('variant');
   sel.innerHTML = '';
   for (const p of settingsPaths) sel.add(new Option(p, p));
@@ -415,40 +464,24 @@ async function handleFiles(list) {
   await loadModel(settingsPaths[0]);
 }
 
-const fileText = (b) => b.text();
-function fileURL(path) {
-  let u = urlCache.get(path);
-  if (!u) {
-    const b = loadedFiles.get(path);
-    if (!b) return null;
-    u = URL.createObjectURL(b); urlCache.set(path, u);
-  }
-  return u;
-}
-function findFile(path) {
-  if (loadedFiles.has(path)) return path;
-  const lower = path.toLowerCase();
-  for (const k of loadedFiles.keys()) if (k.toLowerCase() === lower) return k;
-  return null;
-}
 
 async function loadModel(settingsPath) {
   toast('正在載入模型…', false, 0);
   try {
-    const json = JSON.parse(await fileText(loadedFiles.get(settingsPath)));
+    const json = JSON.parse(await src.text(settingsPath));
     const base = dirOf(settingsPath);
     const refs = json.FileReferences || {};
-    const has = (rel) => rel && findFile(join(base, decodeURI(rel)));
+    const has = (rel) => rel && src.find(join(base, decodeURI(rel)));
 
     if (!refs.Moc || !has(refs.Moc)) throw new Error('缺少 .moc3 檔：' + (refs.Moc || '(未指定)'));
     for (const t of refs.Textures || []) if (!has(t)) throw new Error('缺少貼圖：' + t);
 
     // 收集表情：model3.json 有列的 + 資料夾裡所有 .exp3.json（VTube Studio 也是這樣做）
     const vtsNames = {};
-    for (const p of loadedFiles.keys()) {
+    for (const p of src.keys()) {
       if (/\.vtube\.json$/i.test(p) && dirOf(p) === base) {
         try {
-          const v = JSON.parse(await fileText(loadedFiles.get(p)));
+          const v = JSON.parse(await src.text(p));
           for (const hk of v.Hotkeys || []) if (hk.File && /expression/i.test(hk.Action || '') && hk.Name) vtsNames[baseName(norm(hk.File)).toLowerCase()] = hk.Name;
         } catch {}
       }
@@ -459,7 +492,7 @@ async function loadModel(settingsPath) {
       const p = has(e.File); if (!p || seen.has(p)) continue;
       seen.add(p); expDefs.push({ name: vtsNames[baseName(p).toLowerCase()] || e.Name || baseName(p).replace(/\.exp3\.json$/i, ''), path: p });
     }
-    for (const p of [...loadedFiles.keys()].sort()) {
+    for (const p of [...src.keys()].sort()) {
       if (/\.exp3\.json$/i.test(p) && p.startsWith(base) && !seen.has(p)) {
         seen.add(p); expDefs.push({ name: vtsNames[baseName(p).toLowerCase()] || baseName(p).replace(/\.exp3\.json$/i, ''), path: p });
       }
@@ -479,8 +512,8 @@ async function loadModel(settingsPath) {
     json.url = settingsPath;
     const settings = new PIXI.live2d.Cubism4ModelSettings(json);
     settings.resolveURL = (rel) => {
-      const p = findFile(join(base, decodeURI(rel)));
-      const u = p && fileURL(p);
+      const p = src.find(join(base, decodeURI(rel)));
+      const u = p && src.url(p);
       if (!u) throw new Error('找不到檔案：' + rel);
       return u;
     };
@@ -498,7 +531,7 @@ async function loadModel(settingsPath) {
     const exps = [];
     for (const d of expDefs) {
       try {
-        const ej = JSON.parse(await fileText(loadedFiles.get(d.path)));
+        const ej = JSON.parse(await src.text(d.path));
         exps.push({
           name: d.name, path: d.path,
           fadeIn: ej.FadeInTime ?? 0.3, fadeOut: ej.FadeOutTime ?? 0.3,
@@ -521,6 +554,8 @@ async function loadModel(settingsPath) {
   }
 }
 
+$('sampleBtn').onclick = () => loadSample($('sampleSel').value);
+$('sampleQuick').onclick = () => loadSample('Haru');
 $('pickDir').onchange = (e) => {
   const files = [...e.target.files].map((f) => ({ path: f.webkitRelativePath || f.name, file: f }));
   e.target.value = ''; handleFiles(files);
