@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Live2D 相機追蹤</title>
+<meta name="description" content="載入 VTube Studio 的 Live2D 模型，用網頁相機追蹤臉部，讓角色跟著你轉頭、眨眼、說話，並切換表情。">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f4f4f2; --surface:#fcfcfb; --surface2:#f0efeb; --border:#e3e2dd;
+  --text:#0b0b0b; --text2:#52514e; --muted:#85837c;
+  --accent:#2a78d6; --accent-ink:#fff; --soft:#2a78d618;
+  --good:#0ca30c; --warn:#c98a00; --bad:#d03b3b;
+  --stage:#e9e8e4;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --bg:#111110; --surface:#1a1a19; --surface2:#222220; --border:#31302d;
+    --text:#f0efec; --text2:#c3c2b7; --muted:#8b897f;
+    --accent:#3987e5; --soft:#3987e524;
+    --good:#3ccf3c; --warn:#f0b429; --bad:#e66767;
+    --stage:#1f1f1d;
+  }
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.55 system-ui,-apple-system,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+body.bg-transparent{background:transparent}
+.app{display:flex;height:100vh;height:100dvh}
+.stage{position:relative;flex:1;min-width:0;background:var(--stage);overflow:hidden;touch-action:none}
+.stage canvas#view{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.stage canvas#view:active{cursor:grabbing}
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--text2);pointer-events:none}
+.empty .box{max-width:420px;border:2px dashed var(--border);border-radius:16px;padding:28px 22px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.empty h2{margin:0 0 6px;font-size:19px;color:var(--text)}
+.empty p{margin:4px 0}
+.stage.dragover::after{content:"放開以載入模型";position:absolute;inset:12px;border:3px dashed var(--accent);border-radius:16px;
+  display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:650;color:var(--accent);background:var(--soft);pointer-events:none}
+.pip{position:absolute;left:12px;bottom:12px;width:200px;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:#000;
+  border:1px solid var(--border);box-shadow:0 4px 18px #0003;display:none}
+.pip.on{display:block}
+.pip video,.pip canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pip.mirror video,.pip.mirror canvas{transform:scaleX(-1)}
+.pip .tag{position:absolute;left:6px;top:6px;font-size:12px;padding:1px 7px;border-radius:99px;background:#000a;color:#fff}
+.toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);max-width:calc(100% - 32px);padding:9px 14px;border-radius:10px;
+  background:var(--surface);border:1px solid var(--border);box-shadow:0 4px 18px #0002;font-size:14px;display:none;z-index:5}
+.toast.on{display:block}
+.toast.err{border-color:var(--bad);color:var(--bad)}
+.showui{position:absolute;right:12px;top:12px;display:none;z-index:4;opacity:.25}
+.showui:hover{opacity:1}
+body.hide-ui .panel{display:none}
+body.hide-ui .showui{display:inline-flex}
+body.hide-ui .pip{display:none}
+
+.panel{width:360px;flex:none;overflow-y:auto;border-left:1px solid var(--border);background:var(--bg);padding:14px 14px 40px}
+.panel h1{font-size:19px;margin:2px 0 2px}
+.panel .sub{color:var(--text2);font-size:13px;margin:0 0 12px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.card h2 .n{display:inline-flex;width:22px;height:22px;border-radius:99px;background:var(--accent);color:var(--accent-ink);font-size:13px;align-items:center;justify-content:center}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row + .row{margin-top:8px}
+.hint{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+button,.btn,select{font:inherit;font-size:14px;min-height:38px;padding:0 12px;border-radius:9px;border:1px solid var(--border);
+  background:var(--surface2);color:var(--text);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:hover,.btn:hover{border-color:var(--muted)}
+button.primary,.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button:disabled{opacity:.5;cursor:not-allowed}
+select{padding-right:8px;max-width:100%}
+input[type=file]{display:none}
+.grow{flex:1;min-width:0}
+.status{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text2)}
+.dot{width:9px;height:9px;border-radius:99px;background:var(--muted);flex:none}
+.dot.good{background:var(--good)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)}
+.name{font-weight:600;word-break:break-all}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:34px;font-size:13.5px;padding:0 10px}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chips button .k{font-size:11px;opacity:.7;border:1px solid currentColor;border-radius:4px;padding:0 3px;line-height:1.3}
+.empty-note{font-size:13px;color:var(--muted)}
+.slider{display:grid;grid-template-columns:96px 1fr 40px;gap:8px;align-items:center;font-size:13.5px}
+.slider + .slider{margin-top:6px}
+.slider output{text-align:right;color:var(--text2);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+label.chk{display:flex;gap:8px;align-items:center;font-size:13.5px;cursor:pointer;min-height:30px}
+label.chk input{width:17px;height:17px;accent-color:var(--accent)}
+.trig{display:grid;grid-template-columns:96px 1fr;gap:8px;align-items:center;font-size:13.5px}
+.trig + .trig{margin-top:6px}
+.trig select{width:100%}
+details summary{cursor:pointer;font-size:13.5px;color:var(--text2);margin-top:8px}
+.meters{display:grid;grid-template-columns:auto 1fr 44px;gap:3px 8px;font-size:12px;color:var(--text2);margin-top:8px;align-items:center}
+.meters .bar{height:6px;border-radius:9px;background:var(--surface2);overflow:hidden;position:relative}
+.meters .bar i{position:absolute;top:0;bottom:0;background:var(--accent);border-radius:9px}
+.meters span:last-child{text-align:right}
+.meters output{text-align:right;font-variant-numeric:tabular-nums}
+kbd{font:12px ui-monospace,monospace;border:1px solid var(--border);border-bottom-width:2px;border-radius:5px;padding:0 4px;background:var(--surface2)}
+
+@media (max-width:820px){
+  .app{flex-direction:column;height:auto;min-height:100dvh}
+  .stage{flex:none;height:62vh;height:62dvh;position:sticky;top:0;z-index:2}
+  .panel{width:auto;border-left:0;border-top:1px solid var(--border);overflow:visible;padding:14px 16px 40px}
+  .pip{width:132px;left:8px;bottom:8px}
+  body.hide-ui .stage{height:100dvh}
+}
+</style>
+<!-- Live2D Cubism Core（官方發布，模型播放必需） -->
+<script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pixi.js@6.5.10/dist/browser/pixi.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.4.0/dist/cubism4.min.js"></script>
+</head>
+<body>
+<div class="app">
+  <section class="stage" id="stage">
+    <canvas id="view"></canvas>
+    <div class="empty" id="empty">
+      <div class="box">
+        <h2>把 VTube Studio 模型拖進來</h2>
+        <p>整個模型資料夾，或打包好的 .zip 都可以</p>
+        <p style="font-size:13px;color:var(--muted)">資料夾裡要有 <b>.model3.json</b>、<b>.moc3</b> 和貼圖。<br>檔案只在你的瀏覽器裡讀取，不會上傳。</p>
+      </div>
+    </div>
+    <div class="pip" id="pip"><video id="video" playsinline muted></video><canvas id="overlay"></canvas><span class="tag" id="pipTag">相機</span></div>
+    <div class="toast" id="toast"></div>
+    <button class="showui" id="showUi" title="顯示介面（H）">顯示介面</button>
+  </section>
+
+  <aside class="panel" id="panel">
+    <h1>Live2D 相機追蹤</h1>
+    <p class="sub">讓 VTube Studio 的角色跟著你的臉轉頭、眨眼、說話，並切換表情。</p>
+
+    <div class="card">
+      <h2><span class="n">1</span>載入模型</h2>
+      <div class="row">
+        <label class="btn primary" for="pickDir">選擇模型資料夾</label>
+        <label class="btn" for="pickZip">選擇 .zip</label>
+        <input type="file" id="pickDir" webkitdirectory directory multiple>
+        <input type="file" id="pickZip" accept=".zip,application/zip">
+      </div>
+      <div class="row" id="modelInfo" style="display:none">
+        <span class="grow name" id="modelName"></span>
+        <button id="resetView" title="把模型放回中間">置中</button>
+      </div>
+      <div class="row" id="variantRow" style="display:none">
+        <select id="variant" class="grow"></select>
+      </div>
+      <p class="hint">在 VTube Studio 的模型清單按「開啟資料夾」就能找到模型資料夾（通常在 <code>StreamingAssets/Live2DModels</code> 裡）。手機不能選資料夾，請改用 .zip。</p>
+    </div>
+
+    <div class="card">
+      <h2><span class="n">2</span>開啟相機</h2>
+      <div class="row">
+        <button class="primary" id="camBtn">開啟相機</button>
+        <button id="calibBtn" disabled title="看著螢幕正前方、表情放鬆再按">校正正面</button>
+      </div>
+      <div class="row" id="camSelRow" style="display:none"><select id="camSel" class="grow"></select></div>
+      <div class="row"><div class="status"><span class="dot" id="faceDot"></span><span id="faceText">相機未開啟</span></div></div>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="optPip" checked>顯示相機小視窗</label>
+      </div>
+      <p class="hint">第一次會下載臉部辨識模型（約 4 MB）。畫面都在本機處理，不會傳出去。</p>
+    </div>
+
+    <div class="card">
+      <h2><span class="n">3</span>表情</h2>
+      <div class="chips" id="expList"><span class="empty-note">載入模型後會列出表情</span></div>
+      <div class="row" id="expTools" style="display:none">
+        <button id="expClear">全部關閉</button>
+        <span class="hint" style="margin:0">鍵盤 <kbd>1</kbd>～<kbd>0</kbd> 也能切換</span>
+      </div>
+      <details id="trigBox">
+        <summary>用臉部動作自動觸發表情</summary>
+        <div style="margin-top:8px" id="trigList"></div>
+        <p class="hint">做出動作時表情就會出現，放鬆後自動消失。</p>
+      </details>
+    </div>
+
+    <div class="card" id="motionCard" style="display:none">
+      <h2>動作</h2>
+      <div class="chips" id="motionList"></div>
+    </div>
+
+    <div class="card">
+      <h2>追蹤調整</h2>
+      <div class="slider"><span>頭部幅度</span><input type="range" id="sHead" min="0.5" max="2.5" step="0.05" value="1.4"><output></output></div>
+      <div class="slider"><span>身體跟隨</span><input type="range" id="sBody" min="0" max="1" step="0.05" value="0.35"><output></output></div>
+      <div class="slider"><span>平滑度</span><input type="range" id="sSmooth" min="0" max="1" step="0.05" value="0.45"><output></output></div>
+      <div class="slider"><span>眨眼靈敏度</span><input type="range" id="sEye" min="0" max="1" step="0.05" value="0.5"><output></output></div>
+      <div class="slider"><span>嘴巴幅度</span><input type="range" id="sMouth" min="0.5" max="3" step="0.05" value="1.6"><output></output></div>
+      <div class="slider"><span>笑容幅度</span><input type="range" id="sSmile" min="0" max="3" step="0.05" value="1.5"><output></output></div>
+      <div class="row" style="margin-top:6px;flex-direction:column;align-items:flex-start;gap:0">
+        <label class="chk"><input type="checkbox" id="optMirror" checked>鏡像（像照鏡子，和 VTube Studio 預設相同）</label>
+        <label class="chk"><input type="checkbox" id="optEyeSync" checked>兩眼差不多時一起眨（減少誤判單眼眨眼）</label>
+        <label class="chk"><input type="checkbox" id="optGaze" checked>追蹤眼球方向</label>
+      </div>
+      <details>
+        <summary>即時追蹤數值</summary>
+        <div class="meters" id="meters"></div>
+      </details>
+      <div class="row" style="margin-top:8px"><button id="resetOpts">恢復預設值</button></div>
+    </div>
+
+    <div class="card">
+      <h2>背景與直播</h2>
+      <div class="row">
+        <select id="bgSel" class="grow">
+          <option value="default">預設</option>
+          <option value="green">綠幕（OBS 去背用）</option>
+          <option value="blue">藍幕</option>
+          <option value="magenta">洋紅幕</option>
+          <option value="transparent">透明（OBS 瀏覽器來源）</option>
+          <option value="custom">自訂顏色</option>
+        </select>
+        <input type="color" id="bgColor" value="#ffffff" style="display:none;height:38px;width:48px;padding:2px;border-radius:9px;border:1px solid var(--border)">
+      </div>
+      <div class="row"><button id="hideUi">隱藏介面</button><span class="hint" style="margin:0">按 <kbd>H</kbd> 切換</span></div>
+      <p class="hint">拖曳可移動模型，滾輪或雙指可縮放。在 OBS 用「視窗擷取」加上色度去背就能放到直播畫面上。</p>
+    </div>
+  </aside>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- 共用 ---------- */
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const DEG = 180 / Math.PI;
+let toastTimer = 0;
+function toast(msg, isErr = false, ms = 3500) {
+  const t = $('toast');
+  t.textContent = msg; t.className = 'toast on' + (isErr ? ' err' : '');
+  clearTimeout(toastTimer);
+  if (ms) toastTimer = setTimeout(() => (t.className = 'toast'), ms);
+}
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('l2dcam.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('l2dcam.' + k, JSON.stringify(v)); } catch {} },
+};
+
+if (!window.Live2DCubismCore || !window.PIXI || !PIXI.live2d) {
+  toast('無法載入 Live2D 程式庫（可能是網路被擋）。請確認可以連到 cubism.live2d.com 和 cdn.jsdelivr.net 後重新整理。', true, 0);
+  return;
+}
+
+/* ---------- 設定 ---------- */
+const DEFAULTS = { sHead: 1.4, sBody: 0.35, sSmooth: 0.45, sEye: 0.5, sMouth: 1.6, sSmile: 1.5,
+                   optMirror: true, optEyeSync: true, optGaze: true, optPip: true };
+const opts = Object.assign({}, DEFAULTS, store.get('opts', {}));
+function bindOpts() {
+  for (const k of Object.keys(DEFAULTS)) {
+    const el = $(k);
+    if (el.type === 'checkbox') {
+      el.checked = !!opts[k];
+      el.onchange = () => { opts[k] = el.checked; store.set('opts', opts); onOptChange(k); };
+    } else {
+      const out = el.parentElement.querySelector('output');
+      el.value = opts[k]; out.textContent = (+el.value).toFixed(2);
+      el.oninput = () => { opts[k] = +el.value; out.textContent = (+el.value).toFixed(2); store.set('opts', opts); };
+    }
+  }
+}
+function onOptChange(k) {
+  if (k === 'optMirror') $('pip').classList.toggle('mirror', opts.optMirror);
+  if (k === 'optPip') $('pip').classList.toggle('on', opts.optPip && cam.on);
+}
+$('resetOpts').onclick = () => { Object.assign(opts, DEFAULTS); store.set('opts', opts); bindOpts(); onOptChange('optMirror'); onOptChange('optPip'); };
+bindOpts();
+$('pip').classList.toggle('mirror', opts.optMirror);
+
+/* ---------- PIXI 舞台 ---------- */
+const stageEl = $('stage');
+PIXI.live2d.Live2DModel.registerTicker(PIXI.Ticker);
+const app = new PIXI.Application({
+  view: $('view'), resizeTo: stageEl, backgroundAlpha: 0, antialias: true,
+  autoDensity: true, resolution: Math.min(window.devicePixelRatio || 1, 2),
+});
+
+let model = null;          // Live2DModel
+let modelCtx = null;       // { params, exps, motions, ... }
+let userMoved = false;
+
+function fitModel() {
+  if (!model) return;
+  const w = app.screen.width, h = app.screen.height;
+  const bw = model.internalModel.width, bh = model.internalModel.height;
+  const s = Math.min(w * 0.92 / bw, h * 0.96 / bh);
+  model.scale.set(s);
+  model.position.set(w / 2, h / 2);
+  userMoved = false;
+}
+let lastW = 0, lastH = 0;
+new ResizeObserver(() => {
+  app.resize();
+  const w = app.screen.width, h = app.screen.height;
+  if (model) {
+    if (!userMoved) fitModel();
+    else { model.x += (w - lastW) / 2; model.y += (h - lastH) / 2; }
+  }
+  lastW = w; lastH = h;
+}).observe(stageEl);
+$('resetView').onclick = fitModel;
+
+/* 拖曳／縮放 */
+const pointers = new Map();
+let pinch = null;
+const view = $('view');
+view.addEventListener('pointerdown', (e) => {
+  view.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2 && model) {
+    const [a, b] = [...pointers.values()];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: model.scale.x };
+  }
+});
+view.addEventListener('pointermove', (e) => {
+  const p = pointers.get(e.pointerId); if (!p || !model) return;
+  if (pointers.size === 1) {
+    model.x += e.clientX - p.x; model.y += e.clientY - p.y; userMoved = true;
+  }
+  p.x = e.clientX; p.y = e.clientY;
+  if (pointers.size === 2 && pinch) {
+    const [a, b] = [...pointers.values()];
+    model.scale.set(clamp(pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, 0.01, 20)); userMoved = true;
+  }
+});
+const endPtr = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null; };
+view.addEventListener('pointerup', endPtr); view.addEventListener('pointercancel', endPtr);
+view.addEventListener('wheel', (e) => {
+  if (!model) return; e.preventDefault();
+  const r = view.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  const f = Math.exp(-e.deltaY * 0.0015), ns = clamp(model.scale.x * f, 0.01, 20), k = ns / model.scale.x;
+  model.x = px + (model.x - px) * k; model.y = py + (model.y - py) * k; model.scale.set(ns); userMoved = true;
+}, { passive: false });
+
+/* ---------- 讀取檔案 ---------- */
+const norm = (p) => {
+  const out = [];
+  for (const s of p.replace(/\\/g, '/').split('/')) {
+    if (!s || s === '.') continue;
+    if (s === '..') out.pop(); else out.push(s);
+  }
+  return out.join('/');
+};
+const dirOf = (p) => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
+const join = (d, f) => norm((d ? d + '/' : '') + f);
+const baseName = (p) => p.slice(p.lastIndexOf('/') + 1);
+
+let loadedFiles = null;   // Map path -> Blob
+let urlCache = new Map(); // path -> objectURL
+
+async function readEntryTree(entry, prefix, out) {
+  if (entry.isFile) {
+    const f = await new Promise((res, rej) => entry.file(res, rej));
+    out.push({ path: prefix + entry.name, file: f });
+  } else if (entry.isDirectory) {
+    const reader = entry.createReader();
+    let batch;
+    do {
+      batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+      for (const e of batch) await readEntryTree(e, prefix + entry.name + '/', out);
+    } while (batch.length);
+  }
+}
+
+let jszipPromise = null;
+function loadJSZip() {
+  if (window.JSZip) return Promise.resolve(window.JSZip);
+  return jszipPromise ||= new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+    s.onload = () => res(window.JSZip); s.onerror = () => { jszipPromise = null; rej(new Error('無法載入解壓縮程式')); };
+    document.head.appendChild(s);
+  });
+}
+async function unzip(file) {
+  const JSZip = await loadJSZip();
+  const zip = await JSZip.loadAsync(file);
+  const out = [];
+  const jobs = [];
+  zip.forEach((path, entry) => {
+    if (entry.dir || /(^|\/)__MACOSX\//.test(path)) return;
+    jobs.push(entry.async('blob').then((b) => out.push({ path, file: b })));
+  });
+  await Promise.all(jobs);
+  return out;
+}
+
+async function handleFiles(list) {
+  // list: [{path, file}]
+  if (!list.length) return;
+  const zips = list.filter((f) => /\.zip$/i.test(f.path));
+  if (!list.some((f) => /\.model3\.json$/i.test(f.path)) && zips.length) {
+    toast('正在解壓縮…', false, 0);
+    list = await unzip(zips[0].file);
+  }
+  loadedFiles = new Map(list.map((f) => [norm(f.path), f.file]));
+  const settingsPaths = [...loadedFiles.keys()].filter((p) => /\.model3\.json$/i.test(p))
+    .sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b));
+  if (!settingsPaths.length) {
+    if ([...loadedFiles.keys()].some((p) => /\.model\.json$/i.test(p)))
+      toast('這是 Cubism 2 的舊格式模型，目前只支援 Cubism 3 以上（.model3.json）。', true, 8000);
+    else toast('找不到 .model3.json，請選擇整個模型資料夾。', true, 6000);
+    return;
+  }
+  const sel = $('variant');
+  sel.innerHTML = '';
+  for (const p of settingsPaths) sel.add(new Option(p, p));
+  $('variantRow').style.display = settingsPaths.length > 1 ? '' : 'none';
+  sel.onchange = () => loadModel(sel.value);
+  await loadModel(settingsPaths[0]);
+}
+
+const fileText = (b) => b.text();
+function fileURL(path) {
+  let u = urlCache.get(path);
+  if (!u) {
+    const b = loadedFiles.get(path);
+    if (!b) return null;
+    u = URL.createObjectURL(b); urlCache.set(path, u);
+  }
+  return u;
+}
+function findFile(path) {
+  if (loadedFiles.has(path)) return path;
+  const lower = path.toLowerCase();
+  for (const k of loadedFiles.keys()) if (k.toLowerCase() === lower) return k;
+  return null;
+}
+
+async function loadModel(settingsPath) {
+  toast('正在載入模型…', false, 0);
+  try {
+    const json = JSON.parse(await fileText(loadedFiles.get(settingsPath)));
+    const base = dirOf(settingsPath);
+    const refs = json.FileReferences || {};
+    const has = (rel) => rel && findFile(join(base, decodeURI(rel)));
+
+    if (!refs.Moc || !has(refs.Moc)) throw new Error('缺少 .moc3 檔：' + (refs.Moc || '(未指定)'));
+    for (const t of refs.Textures || []) if (!has(t)) throw new Error('缺少貼圖：' + t);
+
+    // 收集表情：model3.json 有列的 + 資料夾裡所有 .exp3.json（VTube Studio 也是這樣做）
+    const vtsNames = {};
+    for (const p of loadedFiles.keys()) {
+      if (/\.vtube\.json$/i.test(p) && dirOf(p) === base) {
+        try {
+          const v = JSON.parse(await fileText(loadedFiles.get(p)));
+          for (const hk of v.Hotkeys || []) if (hk.File && /expression/i.test(hk.Action || '') && hk.Name) vtsNames[baseName(norm(hk.File)).toLowerCase()] = hk.Name;
+        } catch {}
+      }
+    }
+    const expDefs = [];
+    const seen = new Set();
+    for (const e of refs.Expressions || []) {
+      const p = has(e.File); if (!p || seen.has(p)) continue;
+      seen.add(p); expDefs.push({ name: vtsNames[baseName(p).toLowerCase()] || e.Name || baseName(p).replace(/\.exp3\.json$/i, ''), path: p });
+    }
+    for (const p of [...loadedFiles.keys()].sort()) {
+      if (/\.exp3\.json$/i.test(p) && p.startsWith(base) && !seen.has(p)) {
+        seen.add(p); expDefs.push({ name: vtsNames[baseName(p).toLowerCase()] || baseName(p).replace(/\.exp3\.json$/i, ''), path: p });
+      }
+    }
+    delete refs.Expressions; // 表情由本頁自己混合（可同時開多個，與 VTube Studio 相同）
+
+    // 拿掉不存在的選用檔案，避免載入失敗
+    for (const k of ['Physics', 'Pose', 'UserData', 'DisplayInfo']) if (refs[k] && !has(refs[k])) delete refs[k];
+    if (refs.Motions) {
+      for (const g of Object.keys(refs.Motions)) {
+        refs.Motions[g] = (refs.Motions[g] || []).filter((m) => m && has(m.File));
+        for (const m of refs.Motions[g]) if (m.Sound && !has(m.Sound)) delete m.Sound;
+        if (!refs.Motions[g].length) delete refs.Motions[g];
+      }
+    }
+
+    json.url = settingsPath;
+    const settings = new PIXI.live2d.Cubism4ModelSettings(json);
+    settings.resolveURL = (rel) => {
+      const p = findFile(join(base, decodeURI(rel)));
+      const u = p && fileURL(p);
+      if (!u) throw new Error('找不到檔案：' + rel);
+      return u;
+    };
+
+    const m = await PIXI.live2d.Live2DModel.from(settings, { autoInteract: false, autoUpdate: true });
+
+    // 換掉舊模型
+    if (model) { app.stage.removeChild(model); model.destroy({ children: true }); }
+    model = m;
+    model.anchor.set(0.5, 0.5);
+    app.stage.addChild(model);
+    fitModel();
+
+    // 解析表情
+    const exps = [];
+    for (const d of expDefs) {
+      try {
+        const ej = JSON.parse(await fileText(loadedFiles.get(d.path)));
+        exps.push({
+          name: d.name, path: d.path,
+          fadeIn: ej.FadeInTime ?? 0.3, fadeOut: ej.FadeOutTime ?? 0.3,
+          params: (ej.Parameters || []).map((p) => ({ id: p.Id, value: +p.Value || 0, blend: p.Blend || 'Add' })),
+          on: false, trig: false, w: 0,
+        });
+      } catch (err) { console.warn('表情讀取失敗', d.path, err); }
+    }
+
+    setupModel(model, exps, settings);
+    $('empty').style.display = 'none';
+    $('modelInfo').style.display = '';
+    $('modelName').textContent = (json.url.split('/').slice(-2, -1)[0] || '') + ' / ' + baseName(settingsPath).replace(/\.model3\.json$/i, '');
+    toast('模型載入完成' + (exps.length ? `，找到 ${exps.length} 個表情` : ''), false, 2500);
+  } catch (err) {
+    console.error(err);
+    let msg = err && err.message || String(err);
+    if (/moc|consistency|version/i.test(msg)) msg += '（模型版本可能比播放器新）';
+    toast('載入失敗：' + msg, true, 9000);
+  }
+}
+
+$('pickDir').onchange = (e) => {
+  const files = [...e.target.files].map((f) => ({ path: f.webkitRelativePath || f.name, file: f }));
+  e.target.value = ''; handleFiles(files);
+};
+$('pickZip').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try { toast('正在解壓縮…', false, 0); handleFiles(await unzip(f)); }
+  catch (err) { toast('解壓縮失敗：' + err.message, true, 6000); }
+};
+let dragDepth = 0;
+stageEl.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; stageEl.classList.add('dragover'); });
+stageEl.addEventListener('dragover', (e) => e.preventDefault());
+stageEl.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; stageEl.classList.remove('dragover'); } });
+stageEl.addEventListener('drop', async (e) => {
+  e.preventDefault(); dragDepth = 0; stageEl.classList.remove('dragover');
+  const items = [...(e.dataTransfer.items || [])];
+  const out = [];
+  try {
+    const entries = items.map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+    if (entries.length) { for (const en of entries) await readEntryTree(en, '', out); }
+    else for (const f of e.dataTransfer.files) out.push({ path: f.name, file: f });
+    handleFiles(out);
+  } catch (err) { toast('讀取檔案失敗：' + err.message, true, 6000); }
+});
+
+/* ---------- 模型參數控制 ---------- */
+const P = {
+  angleX: 'ParamAngleX', angleY: 'ParamAngleY', angleZ: 'ParamAngleZ',
+  bodyX: 'ParamBodyAngleX', bodyY: 'ParamBodyAngleY', bodyZ: 'ParamBodyAngleZ',
+  eyeL: 'ParamEyeLOpen', eyeR: 'ParamEyeROpen', eyeLSmile: 'ParamEyeLSmile', eyeRSmile: 'ParamEyeRSmile',
+  ballX: 'ParamEyeBallX', ballY: 'ParamEyeBallY',
+  browL: 'ParamBrowLY', browR: 'ParamBrowRY',
+  mouthOpen: 'ParamMouthOpenY', mouthForm: 'ParamMouthForm', cheek: 'ParamCheek',
+};
+
+function setupModel(m, exps, settings) {
+  const im = m.internalModel, core = im.coreModel;
+  const ids = core._parameterIds || (core._model && core._model.parameters.ids) || [];
+  const params = {};
+  ids.forEach((id, i) => {
+    params[id] = { i, min: core.getParameterMinimumValue(i), max: core.getParameterMaximumValue(i), def: core.getParameterDefaultValue(i) };
+  });
+  // 不用內建的自動眨眼與滑鼠注視，改由本頁控制
+  im.eyeBlink = undefined;
+  im.updateFocus = () => {};
+
+  const ctx = { params, exps, cur: {}, blink: { t: 0, next: 2 + Math.random() * 3, phase: 0 } };
+  for (const k of Object.keys(P)) ctx.cur[k] = null;
+  modelCtx = ctx;
+
+  im.on('afterMotionUpdate', () => applyTracking(m, ctx));
+  im.on('beforeModelUpdate', () => applyExpressions(m, ctx));
+
+  renderExpButtons(ctx);
+  renderTriggers(ctx);
+  renderMotions(m, settings);
+}
+
+function setParam(core, ctx, id, v) {
+  const p = ctx.params[id]; if (!p) return;
+  core.setParameterValueByIndex(p.i, clamp(v, p.min, p.max));
+}
+
+/* 追蹤結果 → 平滑後寫入模型 */
+let lastApply = performance.now();
+function applyTracking(m, ctx) {
+  const now = performance.now(), dt = Math.min(0.1, (now - lastApply) / 1000); lastApply = now;
+  const core = m.internalModel.coreModel;
+  const t = track.target;   // 目標值（-1~1 或角度）
+  const live = track.faceAt && now - track.faceAt < 600;
+
+  // 平滑：時間常數 0~0.25 秒
+  const tau = 0.02 + opts.sSmooth * 0.22;
+  const a = 1 - Math.exp(-dt / tau);
+  const aEye = 1 - Math.exp(-dt / Math.max(0.015, tau * 0.35));
+  const cur = ctx.cur;
+  const want = {};
+
+  if (live) {
+    Object.assign(want, t);
+  } else {
+    // 沒臉時回到正面，並自動眨眼
+    const b = ctx.blink; b.t += dt;
+    let open = 1;
+    if (b.t > b.next) {
+      const p = (b.t - b.next) / 0.18;
+      open = p < 1 ? Math.abs(1 - 2 * p) : 1;
+      if (p >= 1) { b.t = 0; b.next = 2 + Math.random() * 4; }
+    }
+    Object.assign(want, { angleX: 0, angleY: 0, angleZ: 0, bodyX: 0, bodyY: 0, bodyZ: 0, eyeL: open, eyeR: open,
+      eyeLSmile: 0, eyeRSmile: 0, ballX: 0, ballY: 0, browL: 0, browR: 0, mouthOpen: 0, mouthForm: 0 });
+  }
+
+  for (const k of Object.keys(want)) {
+    const v = want[k]; if (v == null || !isFinite(v)) continue;
+    const isEye = k === 'eyeL' || k === 'eyeR';
+    const alpha = isEye ? (live ? aEye : 1) : (k === 'mouthOpen' ? Math.max(a, aEye * 0.8) : a);
+    cur[k] = cur[k] == null ? v : lerp(cur[k], v, alpha);
+  }
+  for (const k of Object.keys(P)) if (cur[k] != null) setParam(core, ctx, P[k], cur[k]);
+  updateMeters(cur);
+}
+
+/* 表情混合（可多個同時開啟） */
+function applyExpressions(m, ctx) {
+  const core = m.internalModel.coreModel;
+  const now = performance.now(), dt = Math.min(0.1, (now - (ctx.expT || now)) / 1000); ctx.expT = now;
+  const add = {}, mul = {}, ow = {};
+  for (const e of ctx.exps) {
+    const active = e.on || e.trig;
+    const fade = Math.max(0.05, active ? e.fadeIn : e.fadeOut);
+    e.w = clamp(e.w + (active ? 1 : -1) * dt / fade, 0, 1);
+    if (e.w <= 0) continue;
+    const w = e.w < 1 ? 0.5 - 0.5 * Math.cos(Math.PI * e.w) : 1;
+    for (const p of e.params) {
+      if (!ctx.params[p.id]) continue;
+      if (p.blend === 'Multiply') mul[p.id] = (mul[p.id] ?? 1) * (1 + (p.value - 1) * w);
+      else if (p.blend === 'Overwrite') ow[p.id] = { v: p.value, w };
+      else add[p.id] = (add[p.id] ?? 0) + p.value * w;
+    }
+  }
+  const touched = new Set([...Object.keys(add), ...Object.keys(mul), ...Object.keys(ow)]);
+  for (const id of touched) {
+    const p = ctx.params[id];
+    let v = core.getParameterValueByIndex(p.i);
+    v = (v + (add[id] ?? 0)) * (mul[id] ?? 1);
+    if (ow[id]) v = lerp(v, ow[id].v, ow[id].w);
+    core.setParameterValueByIndex(p.i, clamp(v, p.min, p.max));
+  }
+}
+
+/* ---------- 表情 UI ---------- */
+function renderExpButtons(ctx) {
+  const box = $('expList'); box.innerHTML = '';
+  $('expTools').style.display = ctx.exps.length ? '' : 'none';
+  if (!ctx.exps.length) { box.innerHTML = '<span class="empty-note">這個模型沒有表情檔（.exp3.json）</span>'; return; }
+  ctx.exps.forEach((e, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = (i < 10 ? `<span class="k">${(i + 1) % 10}</span>` : '') + '<span></span>';
+    b.lastChild.textContent = e.name;
+    b.onclick = () => toggleExp(i);
+    e.btn = b; box.appendChild(b);
+  });
+}
+function toggleExp(i) {
+  const e = modelCtx && modelCtx.exps[i]; if (!e) return;
+  e.on = !e.on; e.btn.classList.toggle('on', e.on);
+}
+$('expClear').onclick = () => { if (!modelCtx) return; for (const e of modelCtx.exps) { e.on = false; e.btn.classList.remove('on'); } };
+
+const TRIGGERS = [
+  { key: 'smile', label: '笑', test: (s) => s.smile > 0.55 },
+  { key: 'surprise', label: '驚訝（張嘴＋挑眉）', test: (s) => s.jaw > 0.45 && s.browUp > 0.45 },
+  { key: 'angry', label: '皺眉', test: (s) => s.browDown > 0.45 },
+  { key: 'puff', label: '鼓臉頰', test: (s) => s.puff > 0.45 },
+  { key: 'tongue', label: '吐舌頭', test: (s) => s.tongue > 0.35 },
+  { key: 'pucker', label: '嘟嘴', test: (s) => s.pucker > 0.6 },
+];
+let trigMap = {};
+function renderTriggers(ctx) {
+  const box = $('trigList'); box.innerHTML = '';
+  const saved = store.get('trig:' + (model && model.internalModel.settings.url), {});
+  trigMap = {};
+  for (const tr of TRIGGERS) {
+    const row = document.createElement('div'); row.className = 'trig';
+    const lab = document.createElement('span'); lab.textContent = tr.label;
+    const sel = document.createElement('select');
+    sel.add(new Option('不使用', ''));
+    ctx.exps.forEach((e, i) => sel.add(new Option(e.name, String(i))));
+    sel.value = saved[tr.key] != null && ctx.exps[saved[tr.key]] ? String(saved[tr.key]) : '';
+    trigMap[tr.key] = sel.value === '' ? -1 : +sel.value;
+    sel.onchange = () => {
+      trigMap[tr.key] = sel.value === '' ? -1 : +sel.value;
+      const s = {}; for (const k in trigMap) if (trigMap[k] >= 0) s[k] = trigMap[k];
+      store.set('trig:' + model.internalModel.settings.url, s);
+    };
+    row.append(lab, sel); box.appendChild(row);
+  }
+  if (!ctx.exps.length) box.innerHTML = '<span class="empty-note">模型沒有表情可以綁定</span>';
+}
+function updateTriggers(sig) {
+  if (!modelCtx) return;
+  const on = new Set();
+  for (const tr of TRIGGERS) if (trigMap[tr.key] >= 0 && sig && tr.test(sig)) on.add(trigMap[tr.key]);
+  modelCtx.exps.forEach((e, i) => (e.trig = on.has(i)));
+}
+
+/* ---------- 動作 UI ---------- */
+function renderMotions(m, settings) {
+  const box = $('motionList'); box.innerHTML = '';
+  const groups = settings.motions || {};
+  let n = 0;
+  for (const [g, list] of Object.entries(groups)) {
+    list.forEach((mo, i) => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.textContent = baseName(mo.File).replace(/\.motion3\.json$/i, '') || `${g} ${i + 1}`;
+      b.title = `${g || '(未分組)'} #${i + 1}`;
+      b.onclick = () => m.motion(g, i, PIXI.live2d.MotionPriority.FORCE);
+      box.appendChild(b); n++;
+    });
+  }
+  $('motionCard').style.display = n ? '' : 'none';
+}
+
+/* ---------- 鍵盤 ---------- */
+window.addEventListener('keydown', (e) => {
+  if (e.target.closest && e.target.closest('input,select,textarea')) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^[0-9]$/.test(e.key)) { toggleExp(e.key === '0' ? 9 : +e.key - 1); }
+  else if (e.key === 'h' || e.key === 'H') toggleUi();
+});
+function toggleUi() { document.body.classList.toggle('hide-ui'); }
+$('hideUi').onclick = toggleUi; $('showUi').onclick = toggleUi;
+
+/* ---------- 背景 ---------- */
+function applyBg() {
+  const v = $('bgSel').value, c = $('bgColor').value;
+  $('bgColor').style.display = v === 'custom' ? '' : 'none';
+  const map = { green: '#00ff00', blue: '#0000ff', magenta: '#ff00ff', custom: c };
+  stageEl.style.background = v === 'transparent' ? 'transparent' : (map[v] || '');
+  document.body.classList.toggle('bg-transparent', v === 'transparent');
+  store.set('bg', { v, c });
+}
+{ const b = store.get('bg', { v: 'default', c: '#ffffff' }); $('bgSel').value = b.v; $('bgColor').value = b.c; }
+$('bgSel').onchange = applyBg; $('bgColor').oninput = applyBg; applyBg();
+
+/* ---------- 臉部追蹤 ---------- */
+const MP_VER = '0.10.14';
+const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
+const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+
+const cam = { on: false, stream: null, landmarker: null, lastVideoTime: -1, raf: 0, fps: 0, frames: 0, fpsT: 0 };
+const track = { target: {}, faceAt: 0, raw: null, calib: store.get('calib', null), calibBuf: null };
+
+async function createLandmarker() {
+  const vision = await import(`${MP_BASE}/vision_bundle.mjs`);
+  const fileset = await vision.FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
+  const mk = (delegate) => vision.FaceLandmarker.createFromOptions(fileset, {
+    baseOptions: { modelAssetPath: FACE_MODEL, delegate },
+    runningMode: 'VIDEO', numFaces: 1,
+    outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true,
+  });
+  try { return await mk('GPU'); } catch (e) { console.warn('GPU 模式失敗，改用 CPU', e); return mk('CPU'); }
+}
+
+async function listCams() {
+  try {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+    const sel = $('camSel'); const cur = sel.value; sel.innerHTML = '';
+    devs.forEach((d, i) => sel.add(new Option(d.label || `相機 ${i + 1}`, d.deviceId)));
+    if (cur) sel.value = cur;
+    $('camSelRow').style.display = devs.length > 1 ? '' : 'none';
+  } catch {}
+}
+$('camSel').onchange = () => { if (cam.on) startCam($('camSel').value); };
+
+async function startCam(deviceId) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    toast('這個瀏覽器不能使用相機（需要 https 網址）。', true, 6000); return;
+  }
+  stopStream();
+  setFace('warn', '正在開啟相機…');
+  $('camBtn').disabled = true;
+  try {
+    cam.stream = await navigator.mediaDevices.getUserMedia({
+      video: deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 640 }, height: { ideal: 480 } }
+                      : { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+      audio: false,
+    });
+    const v = $('video'); v.srcObject = cam.stream; await v.play();
+    listCams();
+    if (!cam.landmarker) {
+      setFace('warn', '正在下載臉部辨識模型…');
+      cam.landmarker = await createLandmarker();
+    }
+    cam.on = true; cam.lastVideoTime = -1;
+    $('camBtn').textContent = '關閉相機';
+    $('calibBtn').disabled = false;
+    $('pip').classList.toggle('on', opts.optPip);
+    setFace('warn', '尋找臉部中…');
+    cancelAnimationFrame(cam.raf); cam.raf = requestAnimationFrame(loop);
+  } catch (err) {
+    console.error(err); stopStream();
+    const msg = err && err.name === 'NotAllowedError' ? '沒有相機權限，請在網址列允許使用相機。'
+      : err && err.name === 'NotFoundError' ? '找不到相機。' : '相機啟動失敗：' + (err && err.message || err);
+    setFace('bad', msg); toast(msg, true, 6000);
+  } finally { $('camBtn').disabled = false; }
+}
+function stopStream() {
+  cancelAnimationFrame(cam.raf);
+  if (cam.stream) cam.stream.getTracks().forEach((t) => t.stop());
+  cam.stream = null; cam.on = false;
+  $('pip').classList.remove('on');
+  $('camBtn').textContent = '開啟相機';
+  $('calibBtn').disabled = true;
+  track.faceAt = 0; updateTriggers(null);
+}
+$('camBtn').onclick = () => { if (cam.on) { stopStream(); setFace('', '相機未開啟'); } else startCam($('camSel').value || undefined); };
+
+function setFace(cls, text) { $('faceDot').className = 'dot ' + cls; $('faceText').textContent = text; }
+
+function loop() {
+  cam.raf = requestAnimationFrame(loop);
+  const v = $('video');
+  if (!cam.on || v.readyState < 2 || v.currentTime === cam.lastVideoTime) return;
+  cam.lastVideoTime = v.currentTime;
+  let res;
+  try { res = cam.landmarker.detectForVideo(v, performance.now()); } catch (e) { console.warn(e); return; }
+  const now = performance.now();
+  cam.frames++;
+  if (now - cam.fpsT > 1000) { cam.fps = cam.frames * 1000 / (now - cam.fpsT); cam.frames = 0; cam.fpsT = now; }
+  if (res.faceLandmarks && res.faceLandmarks.length) {
+    process(res);
+    track.faceAt = now;
+    setFace('good', `追蹤中 · ${cam.fps.toFixed(0)} FPS` + (track.calib ? '' : ' · 建議按「校正正面」'));
+  } else {
+    setFace('warn', '找不到臉，請面向相機、光線充足');
+    updateTriggers(null);
+  }
+  if (opts.optPip) drawOverlay(res);
+}
+
+/*
+ * 方向約定（已用測試影像驗證）：
+ *  - 變換矩陣（column-major）：noseRight = asin(-m[8])（鼻子朝原始畫面右邊為正）
+ *    lookUp = asin(m[9])，rollCCW = atan2(m[1], m[0])（原始畫面逆時針為正）
+ *  - Blendshape 的 Left/Right 是「本人」的左右。
+ *  - Live2D：AngleX 正 = 臉朝螢幕右；AngleY 正 = 抬頭；AngleZ 正 = 順時針歪頭；EyeBallX 正 = 看螢幕右。
+ */
+function process(res) {
+  const m = res.facialTransformationMatrixes && res.facialTransformationMatrixes[0] && res.facialTransformationMatrixes[0].data;
+  const bs = {};
+  if (res.faceBlendshapes && res.faceBlendshapes[0]) for (const c of res.faceBlendshapes[0].categories) bs[c.categoryName] = c.score;
+  const g = (k) => bs[k] || 0;
+
+  let yaw = 0, pitch = 0, roll = 0;
+  if (m) {
+    yaw = Math.asin(clamp(-m[8], -1, 1)) * DEG;
+    pitch = Math.asin(clamp(m[9], -1, 1)) * DEG;
+    roll = Math.atan2(m[1], m[0]) * DEG;
+  }
+  const raw = {
+    yaw, pitch, roll,
+    blinkL: g('eyeBlinkLeft'), blinkR: g('eyeBlinkRight'),
+    wideL: g('eyeWideLeft'), wideR: g('eyeWideRight'),
+    squintL: g('eyeSquintLeft'), squintR: g('eyeSquintRight'),
+    gazeX: ((g('eyeLookOutLeft') - g('eyeLookInLeft')) + (g('eyeLookInRight') - g('eyeLookOutRight'))) / 2, // 正 = 看向本人左邊
+    gazeY: ((g('eyeLookUpLeft') + g('eyeLookUpRight')) - (g('eyeLookDownLeft') + g('eyeLookDownRight'))) / 2,
+    browL: g('browInnerUp') * 0.5 + g('browOuterUpLeft') * 0.7 - g('browDownLeft') * 1.2,
+    browR: g('browInnerUp') * 0.5 + g('browOuterUpRight') * 0.7 - g('browDownRight') * 1.2,
+    jaw: g('jawOpen'), close: g('mouthClose'),
+    smile: (g('mouthSmileLeft') + g('mouthSmileRight')) / 2,
+    frown: (g('mouthFrownLeft') + g('mouthFrownRight')) / 2,
+    press: (g('mouthPressLeft') + g('mouthPressRight')) / 2,
+    pucker: g('mouthPucker'), funnel: g('mouthFunnel'),
+    puff: g('cheekPuff'), tongue: g('tongueOut'),
+    browUp: g('browInnerUp'), browDown: (g('browDownLeft') + g('browDownRight')) / 2,
+  };
+  track.raw = raw;
+
+  // 校正收集
+  if (track.calibBuf) {
+    track.calibBuf.push(raw);
+    if (track.calibBuf.length >= 20) {
+      const avg = (k) => track.calibBuf.reduce((s, r) => s + r[k], 0) / track.calibBuf.length;
+      track.calib = { yaw: avg('yaw'), pitch: avg('pitch'), roll: avg('roll'), blink: Math.min(0.45, (avg('blinkL') + avg('blinkR')) / 2),
+                      smile: Math.min(0.5, avg('smile')), browL: avg('browL'), browR: avg('browR'), jaw: Math.min(0.3, avg('jaw')),
+                      gazeX: avg('gazeX'), gazeY: avg('gazeY') };
+      store.set('calib', track.calib);
+      track.calibBuf = null;
+      toast('校正完成！', false, 2000);
+    }
+  }
+  const c = track.calib || { yaw: 0, pitch: 0, roll: 0, blink: 0.2, smile: 0.05, browL: 0, browR: 0, jaw: 0.03, gazeX: 0, gazeY: 0 };
+
+  const mir = opts.optMirror ? -1 : 1;  // 鏡像時左右相反
+  const head = opts.sHead;
+  const ax = clamp((yaw - c.yaw) * head, -30, 30) * mir;
+  const ay = clamp((pitch - c.pitch) * head, -30, 30);
+  const az = -clamp((roll - c.roll) * head, -30, 30) * mir;   // AngleZ 正 = 順時針
+
+  // 眼睛：門檻依靈敏度與校正值決定
+  const lo = c.blink + 0.05 + (1 - opts.sEye) * 0.12;
+  const hi = Math.max(lo + 0.15, 0.62 - opts.sEye * 0.12);
+  const openOf = (blink, wide) => {
+    let o = 1 - clamp((blink - lo) / (hi - lo), 0, 1);
+    if (wide > 0.35 && o > 0.9) o += (wide - 0.35) * 0.6;
+    return o;
+  };
+  let oL = openOf(raw.blinkL, raw.wideL), oR = openOf(raw.blinkR, raw.wideR);
+  if (opts.optEyeSync && Math.abs(oL - oR) < 0.35) { const avg = (oL + oR) / 2; oL = oR = avg; }
+
+  const smileN = clamp((raw.smile - c.smile) / (1 - c.smile), 0, 1);
+  const form = clamp(smileN * opts.sSmile - raw.frown * 1.2 - raw.press * 0.4 - raw.pucker * 0.6, -1, 1);
+  const mouth = clamp(((raw.jaw - c.jaw) * 1.6 + raw.funnel * 0.3 - raw.close * 0.5) * opts.sMouth, 0, 1);
+
+  const gazeX = opts.optGaze ? clamp((raw.gazeX - c.gazeX) * 1.8, -1, 1) * -mir : 0;   // 本人左 → 原始畫面右
+  const gazeY = opts.optGaze ? clamp((raw.gazeY - c.gazeY) * 1.8, -1, 1) : 0;
+
+  const browSelf = { L: clamp((raw.browL - c.browL) * 1.6, -1, 1), R: clamp((raw.browR - c.browR) * 1.6, -1, 1) };
+  const eyeSelf = { L: oL, R: oR };
+  // 鏡像：本人右眼在螢幕左邊 = 模型的右眼；非鏡像則左右交換
+  const pick = (o, side) => opts.optMirror ? o[side] : o[side === 'L' ? 'R' : 'L'];
+
+  const body = opts.sBody;
+  track.target = {
+    angleX: ax, angleY: ay, angleZ: az,
+    bodyX: ax * body / 3, bodyY: ay * body / 3, bodyZ: az * body / 3,
+    eyeL: pick(eyeSelf, 'L'), eyeR: pick(eyeSelf, 'R'),
+    eyeLSmile: smileN * 0.6, eyeRSmile: smileN * 0.6,
+    ballX: gazeX, ballY: gazeY,
+    browL: pick(browSelf, 'L'), browR: pick(browSelf, 'R'),
+    mouthOpen: mouth, mouthForm: form,
+  };
+  updateTriggers(raw);
+}
+
+$('calibBtn').onclick = () => {
+  if (!cam.on) return;
+  track.calibBuf = [];
+  toast('校正中…請看著螢幕、表情放鬆', false, 0);
+};
+
+/* 小視窗上的臉部點 */
+function drawOverlay(res) {
+  const cv = $('overlay'), v = $('video');
+  if (cv.width !== v.videoWidth) { cv.width = v.videoWidth; cv.height = v.videoHeight; }
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const L = res.faceLandmarks && res.faceLandmarks[0]; if (!L) return;
+  const r = Math.max(2, cv.width / 220);
+  ctx.fillStyle = '#4fd1ffcc';
+  for (let i = 0; i < L.length; i += 2) ctx.fillRect(L[i].x * cv.width - r / 2, L[i].y * cv.height - r / 2, r, r);
+}
+
+/* 即時數值 */
+const METERS = [['頭 左右', 'angleX', -30, 30], ['頭 上下', 'angleY', -30, 30], ['頭 傾斜', 'angleZ', -30, 30],
+  ['左眼', 'eyeL', 0, 1.2], ['右眼', 'eyeR', 0, 1.2], ['眼球 X', 'ballX', -1, 1], ['眼球 Y', 'ballY', -1, 1],
+  ['眉 左', 'browL', -1, 1], ['眉 右', 'browR', -1, 1], ['張嘴', 'mouthOpen', 0, 1], ['嘴形', 'mouthForm', -1, 1]];
+const meterEls = {};
+{
+  const box = $('meters');
+  for (const [label, k, lo, hi] of METERS) {
+    const a = document.createElement('span'); a.textContent = label;
+    const bar = document.createElement('div'); bar.className = 'bar'; const i = document.createElement('i'); bar.appendChild(i);
+    const o = document.createElement('output'); o.textContent = '–';
+    box.append(a, bar, o); meterEls[k] = { i, o, lo, hi };
+  }
+}
+let meterT = 0;
+function updateMeters(cur) {
+  const now = performance.now(); if (now - meterT < 100) return; meterT = now;
+  if (!$('meters').offsetParent) return;
+  for (const k in meterEls) {
+    const m = meterEls[k], v = cur[k]; if (v == null) continue;
+    const z = (0 - m.lo) / (m.hi - m.lo), p = clamp((v - m.lo) / (m.hi - m.lo), 0, 1);
+    m.i.style.left = (Math.min(z, p) * 100) + '%'; m.i.style.width = (Math.abs(p - z) * 100 || 1) + '%';
+    m.o.textContent = Math.abs(m.hi) > 2 ? v.toFixed(0) : v.toFixed(2);
+  }
+}
+
+window.__l2dcam = { app, get model() { return model; }, get ctx() { return modelCtx; }, track, handleFiles, opts };
+})();
+</script>
+</body>
+</html>
