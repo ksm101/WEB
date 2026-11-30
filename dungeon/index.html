@@ -29,6 +29,7 @@
   --light:1;
   color-scheme:dark;
 }
+[hidden]{display:none!important}
 html,body{background:var(--ink);color:var(--tallow)}
 body{margin:0;font-family:var(--f-body);font-size:16px;line-height:1.9;min-height:100%;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -139,6 +140,17 @@ aside h3{font-family:var(--f-display);font-weight:400;font-size:14px;letter-spac
 .list .c{font-family:var(--f-mono);color:var(--ash);font-size:12px}
 .inj li{color:#d0705e}
 .lore li{color:var(--cold);font-style:italic}
+.deeds li{color:#d9a27a;font-size:13px;display:block;border-left:2px solid var(--rust);padding-left:8px}
+.stmsg{margin:8px 0;padding:8px 12px;border:1px solid var(--rust);border-left-width:4px;border-radius:2px;background:var(--soot);display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;font-size:13.5px}
+.stmsg b{font-family:var(--f-display);font-size:15px;letter-spacing:.05em}
+.stmsg span{font-family:var(--f-mono);font-size:12px}
+.stmsg .dur{color:var(--ash)}
+.stmsg i{flex-basis:100%;color:var(--ash);font-size:12.5px}
+.stmsg.buff{border-color:var(--bile)} .stmsg.buff b{color:var(--bile)}
+.stmsg.debuff{border-color:var(--blood)} .stmsg.debuff b{color:#d0705e}
+.stmsg.mixed{border-color:var(--cold)} .stmsg.mixed b{color:var(--cold)}
+.stmsg.off{opacity:.75;border-style:dashed}
+.sys.deed{color:#d9a27a;border-color:#d9a27a}
 .comp{background:var(--soot);border-radius:3px;padding:8px 10px;margin-bottom:6px}
 .comp .cn{font-family:var(--f-display);font-size:16px}
 .comp .ct{color:var(--ash);font-size:12px}
@@ -483,16 +495,17 @@ const INJT = {
 };
 function addInj(id) { if (S.inj.includes(id)) return; S.inj.push(id); sys(`傷勢：${INJ[id].n}——${INJT[id] || ''}`, 'bad'); ui(); }
 function cureInj(id) { S.inj = S.inj.filter(x => x !== id); ui(); }
-function hurt(n, cause) {
-  S.hp -= n; sys(`生命 −${n}（${Math.max(0, S.hp)}/${S.hpMax}）`, 'bad'); ui();
+const SRC = src => src ? `因為【${src}】，` : '';
+function hurt(n, cause, src) {
+  S.hp -= n; sys(`${SRC(src)}生命 −${n}（${Math.max(0, S.hp)}/${S.hpMax}）`, 'bad'); ui();
   if (S.hp <= 0) throw new End(cause === 'starve' ? 'starve' : 'dead', cause === 'starve' ? '你餓死在黑暗裡。' : cause);
 }
-function heal(n) { const b = S.hp; S.hp = Math.min(S.hpMax, S.hp + n); if (S.hp > b) sys(`生命 +${S.hp - b}（${S.hp}/${S.hpMax}）`, 'good'); ui(); }
-function mind(n, cause) {
-  S.san -= n; sys(`理智 −${n}（${Math.max(0, S.san)}/${S.sanMax}）`, 'mind'); ui();
+function heal(n, src) { const b = S.hp; S.hp = Math.min(S.hpMax, S.hp + n); if (S.hp > b) sys(`${SRC(src)}生命 +${S.hp - b}（${S.hp}/${S.hpMax}）`, 'good'); ui(); }
+function mind(n, cause, src) {
+  S.san -= n; sys(`${SRC(src)}理智 −${n}（${Math.max(0, S.san)}/${S.sanMax}）`, 'mind'); ui();
   if (S.san <= 0) throw new End('mad', cause || '你的心智在黑暗裡溶解了。');
 }
-function calm(n) { const b = S.san; S.san = Math.min(S.sanMax, S.san + n); if (S.san > b) sys(`理智 +${S.san - b}（${S.san}/${S.sanMax}）`, 'good'); ui(); }
+function calm(n, src) { const b = S.san; S.san = Math.min(S.sanMax, S.san + n); if (S.san > b) sys(`${SRC(src)}理智 +${S.san - b}（${S.san}/${S.sanMax}）`, 'good'); ui(); }
 function feed(n) { S.hunger = Math.max(0, S.hunger - n); sys(`飢餓 −${n}（${S.hunger}）`, 'good'); ui(); }
 function trust(id, n) { const c = C(id); if (!c) return; if (n > 0) n = Math.max(1, Math.round(n * (0.6 + 0.2 * statVal('cha')))); c.trust = clamp(c.trust + n, 0, 100); ui(); }
 function trustAll(n, except) { for (const id of party()) if (id !== except) trust(id, n); }
@@ -651,6 +664,7 @@ function ui() {
     <section><h3>行囊</h3><ul class="list">${inv}</ul></section>
     <section><h3>知曉</h3><ul class="list">${KNOW.filter(([k]) => S.flags[k]).map(([, n]) => `<li>${n}</li>`).join('') || '<li class="empty">你還什麼都不知道。</li>'}</ul></section>
     ${lore() ? `<section><h3>禁忌知識 ${lore()}</h3><ul class="list lore">${(S.flags.loreList || []).map(t => `<li>${t}</li>`).join('')}</ul></section>` : ''}
+    ${(S.deeds || []).length ? `<section><h3>因果</h3><ul class="list deeds">${S.deeds.map(t => `<li>${t}</li>`).join('')}</ul></section>` : ''}
     <section><h3>名聲</h3><ul class="list">${['poor', 'cult', 'crim'].map(f => { const r = rep(f); return `<li><span>${FACN[f]}</span><span class="c">${['仇視', '敵意', '陌生', '留情', '親近'][r + 2]}</span></li>`; }).join('')}</ul></section>
     <section><h3>同行者</h3>${ps}${lost ? `<p class="lost">${lost}</p>` : ''}</section>`;
 }
@@ -1129,8 +1143,8 @@ const CHIME = {
 const chimeLine = (id, k) => pick(CHIME[id][k])(S.name);
 const CULT = ['sewn', 'hem', 'faceless'];
 function isDeadly(e) { return !!e.boss || e.maxHp >= 18 || S.hp <= S.hpMax * 0.3; }
-async function chime(o, e) {
-  const ps = party(); if (!ps.length) return;
+async function chime(o, e, only) {
+  const ps = party().filter(id => !only || only.includes(id)); if (!ps.length) return;
   const deadly = isDeadly(e); TALKCTX.deadly = deadly;
   // 同伴對特定敵人的立場會蓋過信任：莫爾恨信徒，瓦倫暗中站在信徒那邊
   const eff = id => { let t = C(id).trust; if (id === 'mor' && CULT.includes(e.id) && t >= 40) t = Math.max(t, 80); if (id === 'valen' && CULT.includes(e.id) && t < 70) t = Math.min(t, 15); return t; };
@@ -1977,15 +1991,15 @@ async function tick() {
       else if (!S.flags.darkSaid) { S.flags.darkSaid = 1; await say('火把發出最後一聲嘶響，熄滅了。', '黑暗不是空的。黑暗貼上你的皮膚，像是終於等到了你。'); }
     }
   }
-  if (dark()) mind(1, '黑暗把你一點一點地吃掉了。'); else S.flags.darkSaid = 0;
+  if (dark()) mind(1, '黑暗把你一點一點地吃掉了。', '黑暗'); else S.flags.darkSaid = 0;
   for (const [h, t] of [[50, '你的胃不再咕嚕作響了。它只是安靜地、持續地痛著，像一隻握緊的拳頭。'], [75, '你的牙齦開始出血。你用舌頭舔了舔，嘗到鐵鏽味，然後發現自己在想：這也算吃東西嗎？'], [90, '你的手抖得握不住武器。你看著自己的手臂，看著皮膚底下的肉，看了很久。']]) {
     if (S.hunger >= h && !S.flags['h' + h]) { S.flags['h' + h] = 1; await say(`<span class="red">${t}</span>`); }
     if (S.hunger < h - 10) S.flags['h' + h] = 0;
   }
-  if (S.hunger >= 100) { sys('你餓得眼前發黑，腿一軟跪了下去。', 'bad'); hurt(2, 'starve'); mind(1, '飢餓吃掉了你的理智。'); }
+  if (S.hunger >= 100) { sys('你餓得眼前發黑，腿一軟跪了下去。', 'bad'); hurt(2, 'starve', '餓壞了'); mind(1, '飢餓吃掉了你的理智。', '餓壞了'); }
   else if (S.hunger >= 80 && R(100) <= 50) sys(pick(['胃在啃咬自己。', '你聞到同伴身上的汗味，嘴裡竟然分泌出了口水。', '你不自覺地在嚼自己的舌頭。']), 'bad');
-  if (S.inj.includes('bleeding')) hurt(1, '你流乾了血。');
-  if (S.inj.includes('infection') && R(100) <= 30) { sys(pick(['傷口在流膿。你聞得到自己正在腐爛。', '你發燒了。牆壁在你眼前緩慢地起伏。', '繃帶底下有東西在動。你決定不去看。']), 'bad'); hurt(1, '感染從傷口爬進了你的心臟。'); }
+  if (S.inj.includes('bleeding')) hurt(1, '你流乾了血。', '流血');
+  if (S.inj.includes('infection') && R(100) <= 30) { sys(pick(['傷口在流膿。你聞得到自己正在腐爛。', '你發燒了。牆壁在你眼前緩慢地起伏。', '繃帶底下有東西在動。你決定不去看。']), 'bad'); hurt(1, '感染從傷口爬進了你的心臟。', '感染'); }
   for (const id of party()) {
     const c = C(id); c.hunger = Math.min(100, c.hunger + COMPS[id].hr);
     if (c.hunger >= 80) { trust(id, -3); if (R(100) <= 30) sys(`${COMPS[id].n}一直盯著你的行囊。`, 'bad'); }
@@ -2374,13 +2388,151 @@ const DEFAULT_EVENTS = [
 ];
 const SCRIPT_NAMES = { enc: '遭遇戰（隨機敵人）', feast: '進食中的飢民', carve: '刻字的牆', corpse: '你自己的屍體', ysbody: '伊絲的下場', lornagone: '蘿娜的下場', morvoice: '跪著的莫爾', altar: '無面之像（祭壇）', pinned: '被壓住的男人', candle: '賣燭的老婦', cage: '吊籠', rival: '另一個下井者', child: '乾淨的孩子', camp: '營地', boneshop: '骨匠的工作室', tome: '無皮之書', refugee: '難民', gang: '囚徒幫' };
 
+/* ================= 因果：預設內容 ================= */
+const DEFAULT_ENEMIES = {
+  husband_mad: { n: '失去一切的男人', layer: 0, noRandom: true, hp: 14, acc: 70, d: [1, 6, 2], human: true, armR: '握著石頭的手', intro: '', die: '他終於不動了。到最後，他的手還伸向你的喉嚨。', deathT: '他把你按在地上，用石頭砸了很久，很久。他一邊砸，一邊叫著三個名字。', hitT: ['他像野獸一樣撲上來，用牙齒咬住了你的耳朵。', '石頭砸在你的眉骨上。你聽見他在哭，哭得比你叫得還大聲。'] },
+  scav_duke: { n: '杜克（大個子）', layer: 0, noRandom: true, hp: 18, acc: 50, d: [1, 8, 2], human: true, brk: 20, armR: '掄著鐵錘的雙臂', intro: '', die: '杜克像一棵被砍倒的樹，重重地倒了下去。地面震了一下。', hitT: ['鐵錘砸在你的肩上。你聽見骨頭裡傳來一聲悶響。', '杜克用整個身體撞過來，你被壓在牆上，喘不過氣。'] },
+  scav_nell: { n: '奈爾（瘦子）', layer: 0, noRandom: true, hp: 9, acc: 70, d: [1, 4, 1], human: true, flee: -15, armR: '握小刀的手', intro: '', die: '奈爾比你想像的輕。他到最後一刻都還在找機會逃。', hitT: ['小刀從你的肋下劃過，快得你沒看清。', '奈爾繞到你背後，刀尖扎進了你的大腿。'] },
+  scav_bart: { n: '巴特（隊長）', layer: 0, noRandom: true, hp: 14, acc: 60, d: [1, 6, 1], human: true, armR: '握短斧的右手', intro: '', die: '巴特倒下的時候還瞪著你。他好像直到最後都不相信自己會死在這裡。', hitT: ['短斧砍進你的前臂，卡在骨頭上。巴特面無表情地把它拔了出來。', '巴特一腳踹在你的膝蓋上。他打架的樣子很老練，一點多餘的動作都沒有。'] }
+};
+const DEFAULT_GROUPS = { scav: { name: '灰衣搜刮隊', members: ['scav_duke', 'scav_nell', 'scav_bart'] } };
+Object.assign(DEFAULT_BUFFS, {
+  bloodstain: { name: '洗不掉的血', kind: 'debuff', dur: 10, desc: '你的指甲縫裡還有她們的血。人們看得出來。', mods: { cha: -1 }, perRoom: { san: -1 } },
+  grace: { name: '被記得的善意', kind: 'buff', dur: 6, desc: '有一家人會為你禱告。', mods: { wil: 1 }, perRoom: { san: 1 } },
+  hunted: { name: '被追獵', kind: 'debuff', dur: 0, desc: '他會一直找你，直到找到為止。', mods: { check: -5 } },
+  escort: { name: '灰衣同行', kind: 'buff', dur: 3, desc: '灰衣搜刮隊陪你走了一段。', mods: { def: 10, check: 5 } }
+});
+DEFAULT_EVENTS.push(
+  { id: 'family', title: '囚室裡的一家人', type: 'npc', layers: [0], cond: { noflag: 'family_met' }, nodes: {
+    start: { text: '一間囚室的門縫用碎布塞住了。你推開門，裡面有一個女人和兩個孩子縮在角落。女人把孩子護在身後，手裡握著一塊磨尖的石頭。\n「我丈夫去找吃的了，」她說，聲音在抖，「他馬上就回來。」\n她腳邊放著一個小布袋。你聞得出來，裡面是燻肉。',
+      effects: [{ t: 'flag', id: 'family_met' }],
+      choices: [
+        { text: '分一點食物給孩子們', note: '黑麵包 −1', cond: { item: 'bread' }, then: { text: '你把麵包掰成兩半，放在地上，退開。\n小的那個先撲了過去。大的那個看著你，等母親點了頭才伸手。\n「謝謝，」女人說，「我會告訴他的。」', effects: [{ t: 'item', id: 'bread', n: -1 }, { t: 'flag', id: 'family_helped' }, { t: 'san', n: 2 }, { t: 'trust', who: 'all', n: 5 }, { t: 'deed', id: 'deed_family_helped', text: '你分了麵包給囚室裡的一家人' }] } },
+        { text: '「把那袋肉交出來。」', note: '力量判定', check: { stat: 'str', mod: 0, label: '威嚇' }, ok: { text: '她看了看你的武器，又看了看孩子。她把布袋推了過來，一句話都沒說。\n你走出門的時候，聽見小的那個在問：「那我們吃什麼？」', effects: [{ t: 'item', id: 'meat', n: 2 }, { t: 'flag', id: 'family_robbed' }, { t: 'san', n: -2 }, { t: 'trust', who: 'all', n: -8, except: 'mor' }, { t: 'deed', id: 'deed_family_robbed', text: '你搶走了囚室裡那一家人的食物' }] }, fail: { text: '她比你想像的快。石頭劃開了你的手臂，她尖叫著把你推出門外，用身體堵住了門。', effects: [{ t: 'hp', n: -2, cause: '被一個保護孩子的母親殺死了。' }, { t: 'flag', id: 'family_left' }] } },
+        { text: '她們打不過你。殺了她們，拿走一切', grim: true, then: { text: '你做了。\n女人一直擋在孩子前面，直到最後。孩子們沒有叫，他們只是看著你。\n布袋裡有燻肉，還有一隻刻得歪歪扭扭的木馬。你把肉拿走了。木馬你留在那裡。', effects: [{ t: 'item', id: 'meat', n: 2 }, { t: 'flag', id: 'family_killed' }, { t: 'witness', deed: 'family' }, { t: 'san', n: -6, cause: '那兩個孩子的眼睛一直看著你。' }, { t: 'trust', who: 'all', n: -25, except: 'mor' }, { t: 'buff', id: 'bloodstain' }, { t: 'deed', id: 'deed_family_killed', text: '你殺了囚室裡的母親和兩個孩子' }] } },
+        { text: '關上門，離開', then: { text: '你把門帶上了。你聽見裡面的人鬆了一口氣。', effects: [{ t: 'flag', id: 'family_left' }] } }
+      ] } } },
+  { id: 'husband', title: '找家人的男人', type: 'npc', layers: [1, 2], prio: true, cond: { flag: 'family_met', noflag: 'husband_met' }, nodes: {
+    start: { text: '一個男人坐在路中間，懷裡抱著一個空布袋。他的眼睛紅得像是好幾天沒睡過。\n他看見你，慢慢地站了起來。「你是從上面下來的？」他問，「你有沒有在棄者層看到一個女人，帶著兩個孩子？東邊那排囚室。我出去找吃的，回來她們就……」',
+      effects: [{ t: 'flag', id: 'husband_met' },
+        { t: 'text', cond: { flag: 'family_killed' }, text: '他說不下去了。過了很久，他才又開口：\n「她們身上的東西全被拿走了。小的那個，手裡還抓著我給她刻的木馬。」\n他盯著你的臉，像是在努力記住什麼。' },
+        { t: 'text', cond: { flag: 'family_robbed' }, text: '「有人搶了她們的肉。」他說，「小的那個餓到發燒，我回去的時候，她已經叫不醒了。」\n他看著你。他不知道是你。' },
+        { t: 'text', cond: { flag: 'family_helped' }, text: '「她們說，有個人分了麵包給她們。」他看著你，眼睛突然亮了起來，「……是你嗎？」' },
+        { t: 'text', cond: { flag: 'family_left' }, text: '「她們說有個人經過，什麼都沒做，就走了。」他苦笑了一下，「在這下面，這已經算是好人了。」' }],
+      choices: [
+        { text: '「是我做的。」', cond: { flag: 'family_killed' }, then: { text: '他沒有聽懂。然後他聽懂了。\n他發出的聲音不像人。他扔掉布袋，撲了上來。', effects: [{ t: 'fight', enemy: 'husband_mad', win: 'after_kill', lose: 'he_lives' }] } },
+        { text: '「我沒有看到。」', note: '魅力判定 −10・謊話：看到你下手的同伴可能會拆穿', cond: { flag: 'family_killed' }, lie: 'family', check: { stat: 'cha', mod: -10, label: '說謊' }, ok: { text: '他看了你很久，然後點點頭，又坐了回去。\n「謝謝。」他說，「如果你看到她們，告訴她們我在找她們。」\n你走了很遠，還聽見他在叫她們的名字。', effects: [{ t: 'san', n: -3 }] }, fail: { text: '他的目光落在你的行囊上。你的行囊裡有燻肉，和她們布袋裡的燻肉一模一樣。\n他的表情一點一點地碎掉了。', effects: [{ t: 'fight', enemy: 'husband_mad', win: 'after_kill', lose: 'he_lives' }] } },
+        { text: '什麼都不說，低下頭', cond: { flag: 'family_killed' }, then: { text: '你什麼都沒說。\n他看著你，看了很久。他懂了。\n他沒有撲上來。他只是慢慢地坐下，把臉埋進那個空布袋裡。你走的時候，他沒有抬頭。', effects: [{ t: 'san', n: -4 }, { t: 'deed', id: 'deed_husband_broken', text: '你讓那個父親知道了真相，然後走開了' }] } },
+        { text: '「是我搶的。」把燻肉還給他', cond: { flag: 'family_robbed', item: 'meat' }, then: { text: '他接過肉，看著你，看了很久。\n「太晚了。」他說。\n他沒有打你。他只是拿著肉，走回了東邊的方向。', effects: [{ t: 'item', id: 'meat', n: -1 }, { t: 'san', n: -2 }, { t: 'deed', id: 'deed_family_confessed', text: '你向那個父親承認了搶劫' }] } },
+        { text: '「我沒看到是誰搶的。」', note: '魅力判定・謊話', cond: { flag: 'family_robbed' }, lie: 'robbery', check: { stat: 'cha', mod: 0, label: '說謊' }, ok: { text: '他點點頭，轉身去問下一個路過的人。', effects: [{ t: 'san', n: -2 }] }, fail: { text: '他湊近了一點，嗅了嗅。「……你身上有燻肉的味道。」', effects: [{ t: 'fight', enemy: 'husband_mad', win: 'after_kill', lose: 'he_lives' }] } },
+        { text: '「是我。她們還好嗎？」', cond: { flag: 'family_helped' }, then: { text: '他握住你的手，握得很用力。\n「她們還活著。」他說，「我要帶她們往上爬。老礦工說井壁上有一條路。」\n他把一捆繩子和一卷乾淨的繃帶塞進你懷裡。「你也走吧。別死在這裡。」', effects: [{ t: 'item', id: 'rope', n: 1 }, { t: 'item', id: 'bandage', n: 1 }, { t: 'flag', id: 'climbRoute', msg: '得知了「逆井礦道」' }, { t: 'buff', id: 'grace' }] } },
+        { text: '分他一點吃的', note: '黑麵包 −1', cond: { flag: 'family_left', item: 'bread' }, then: { text: '他接過麵包，沒有吃，把它收進了布袋裡。\n「給孩子的。」他說。', effects: [{ t: 'item', id: 'bread', n: -1 }, { t: 'san', n: 1 }] } },
+        { text: '從他身邊走過去', then: { text: '你從他身邊走了過去。他沒有攔你，又坐回了路中間。' } }
+      ] },
+    after_kill: { text: '他終於不動了。\n他的口袋裡有一隻小小的木馬，和你在囚室裡看到的那隻是一對。\n這一家人，現在一個都不剩了。', effects: [{ t: 'flag', id: 'husband_dead' }, { t: 'unbuff', id: 'hunted' }, { t: 'san', n: -4, cause: '你殺光了一整家人。' }, { t: 'deed', id: 'deed_family_ended', text: '你殺光了那一家人，連最後回來的父親也是' }] },
+    he_lives: { text: '你逃了。身後傳來他的哭喊，和石頭砸在牆上的聲音。\n你知道他會一直找你。', effects: [{ t: 'flag', id: 'husband_hunting' }, { t: 'buff', id: 'hunted' }] }
+  } },
+  { id: 'husband_hunt', title: '他找到你了', type: 'fight', layers: [1, 2], prio: true, cond: { flag: 'husband_hunting', noflag: 'husband_dead' }, nodes: {
+    start: { text: '你聽見身後有石頭刮地的聲音。\n是他。他瘦得只剩一把骨頭，眼睛裡已經什麼都沒有了，只有你。\n「三個。」他說，「你欠我三個。」', effects: [{ t: 'flag', id: 'husband_hunting', v: 0 }, { t: 'fight', enemy: 'husband_mad', win: 'done', lose: 'again' }] },
+    done: { text: '他倒在你腳邊，嘴裡還在念著那三個名字。', effects: [{ t: 'flag', id: 'husband_dead' }, { t: 'unbuff', id: 'hunted' }, { t: 'san', n: -3 }, { t: 'deed', id: 'deed_family_ended', text: '你殺光了那一家人，連最後回來的父親也是' }] },
+    again: { text: '你又一次甩掉了他。可是你知道，只要你還在井裡，他就會一直找下去。', effects: [{ t: 'flag', id: 'husband_hunting', v: 1 }] }
+  } },
+  { id: 'scav1', title: '灰衣搜刮隊', type: 'npc', layers: [0, 1], cond: { noflag: 'scav_met' }, nodes: {
+    start: { text: '三個穿著灰色斗篷的人正在翻一具屍體。一個高大得像門板，一個瘦得像竹竿，還有一個臉上有刀疤、腰間掛著短斧的中年人。\n刀疤臉抬起頭。「別緊張，」他說，「我們是灰衣搜刮隊。我是巴特，這是奈爾，那個大個子是杜克。」\n「你也想活著出去吧？那我們就不是敵人。」',
+      effects: [{ t: 'flag', id: 'scav_met' }],
+      choices: [
+        { text: '「交換情報吧。」', then: { text: '巴特告訴你，第二層的信徒最怕聽到自己的真名。你告訴他第一層哪裡有還能喝的水。\n「公平。」他說，又扔給你一根火把，「下面見。」', effects: [{ t: 'item', id: 'torch', n: 1 }, { t: 'flag', id: 'scav_friend' }, { t: 'deed', id: 'deed_scav_friend', text: '你和灰衣搜刮隊交換了情報' }] } },
+        { text: '用兩枚銀幣跟他們買東西', cond: { item: 'coin', count: 2 }, then: { text: '奈爾數了數銀幣，咬了一下，才把東西遞給你。', effects: [{ t: 'item', id: 'coin', n: -2 }, { t: 'item', id: 'bandage', n: 1 }, { t: 'item', id: 'bread', n: 1 }, { t: 'flag', id: 'scav_friend' }] } },
+        { text: '他們身上的東西比屍體多。動手', note: '三個人會輪流上', grim: true, then: { text: '你先動手了。杜克咆哮著擋在了最前面。', effects: [{ t: 'flag', id: 'scav_enemy' }, { t: 'deed', id: 'deed_scav_attack', text: '你先對灰衣搜刮隊出了手' }, { t: 'squad', group: 'scav', win: 'wiped', lose: 'escaped' }] } },
+        { text: '點點頭，走開', then: { text: '巴特朝你抬了抬下巴。「下面見。」' } }
+      ] },
+    wiped: { text: '灰衣搜刮隊沒有了。三件斗篷鋪在地上，像三攤灰。', effects: [{ t: 'flag', id: 'scav_wiped' }, { t: 'loot', n: 2 }] },
+    escaped: { text: '你逃了。身後傳來喊聲：「我們記住你了！」\n{squad:scav}，你還會再見到他們的。' }
+  } },
+  { id: 'scav2', title: '又是灰色斗篷', type: 'npc', layers: [1, 2], prio: true, cond: { flag: 'scav_met', noflag: 'scav_wiped,scav2_done' }, nodes: {
+    start: { text: '前面有火光。火光旁邊，是灰色的斗篷。',
+      effects: [{ t: 'flag', id: 'scav2_done' },
+        { t: 'text', cond: { noneDead: 'scav' }, text: '是灰衣搜刮隊，三個人都在：{squad:scav}。' },
+        { t: 'text', cond: { anyDead: 'scav' }, text: '是灰衣搜刮隊。只剩下{squadN:scav}個人了：{squad:scav}。' },
+        { t: 'text', cond: { dead: 'scav_duke', alive: 'scav_bart' }, text: '巴特看見你，手按上了斧柄。「杜克的屍體，我們找到了。」他說，「他背著受傷的奈爾走了三天。三天。」' },
+        { t: 'text', cond: { dead: 'scav_bart', alive: 'scav_nell' }, text: '奈爾站在最前面，手在發抖。「你殺了巴特。」他說，「現在我是隊長了。可我不知道隊長要做什麼。」' },
+        { t: 'text', cond: { dead: 'scav_nell', alive: 'scav_bart' }, text: '巴特的眼神很冷。「奈爾才十六歲。」他說。' },
+        { t: 'text', cond: { noneDead: 'scav', flag: 'scav_enemy' }, text: '巴特看見你，冷笑了一聲。「上次你跑得很快。」' },
+        { t: 'text', cond: { flag: 'scav_friend' }, text: '巴特朝你揮了揮手。「還活著啊。」他看起來是真的高興。' }],
+      choices: [
+        { text: '「下面怎麼樣？」', cond: { flag: 'scav_friend' }, then: { text: '巴特說第三層有個東西會用你的聲音說話。「別回答它。」他說，又扔給你一根火把。', effects: [{ t: 'item', id: 'torch', n: 1 }] } },
+        { text: '「一起走一段吧。」', cond: { flag: 'scav_friend' }, then: { text: '杜克咧嘴一笑，扛起鐵錘走到你身邊。接下來幾間房間，你不再是一個人。', effects: [{ t: 'buff', id: 'escort' }] } },
+        { text: '拔出武器', cond: { flag: 'scav_enemy' }, then: { effects: [{ t: 'squad', group: 'scav', win: 'wiped', lose: 'escaped' }] } },
+        { text: '「我不想再打了。」', note: '魅力判定 −10', cond: { flag: 'scav_enemy', noneDead: 'scav' }, check: { stat: 'cha', mod: -10, label: '求和' }, ok: { text: '巴特看了你很久，最後啐了一口。「滾。」' }, fail: { text: '「現在才說？」', effects: [{ t: 'squad', group: 'scav', win: 'wiped', lose: 'escaped' }] } },
+        { text: '「我不想再打了。」', note: '魅力判定 −30・你殺過他們的人', cond: { flag: 'scav_enemy', anyDead: 'scav' }, check: { stat: 'cha', mod: -30, label: '求和' }, ok: { text: '剩下的人看著彼此。沒有人想再失去誰了。他們讓開了路。', effects: [{ t: 'san', n: -1 }] }, fail: { text: '「你殺了我們的人，」他們說，「現在你說不想打？」', effects: [{ t: 'squad', group: 'scav', win: 'wiped', lose: 'escaped' }] } },
+        { text: '轉身就跑', note: '敏捷判定', cond: { flag: 'scav_enemy' }, check: { stat: 'agi', mod: 0, label: '逃跑' }, ok: { text: '你跑進了黑暗裡。他們沒有追很遠。' }, fail: { text: '奈爾比你快。', effects: [{ t: 'squad', group: 'scav', win: 'wiped', lose: 'escaped' }] } },
+        { text: '繞開他們走', cond: { noflag: 'scav_enemy' }, then: { text: '你遠遠地繞開了那團火光。' } }
+      ] },
+    wiped: { text: '灰衣搜刮隊這次真的沒有了。', effects: [{ t: 'flag', id: 'scav_wiped' }, { t: 'loot', n: 2 }] },
+    escaped: { text: '你又逃了。{squad:scav}還在後面。你有預感，這不是最後一次。' }
+  } }
+);
+
+/* ================= 因果：引擎 ================= */
+const CN_NUM = ['零', '一', '兩', '三', '四', '五', '六', '七', '八', '九', '十'];
+function squadAlive(g) { S.groups = S.groups || {}; if (!S.groups[g]) S.groups[g] = [...(((PACK.groups || {})[g] || {}).members || [])].filter(m => !S.flags['dead_' + m]); return S.groups[g]; }
+function addDeed(id, text) {
+  if (id) S.flags[id] = 1;
+  S.deeds = S.deeds || [];
+  if (text && !S.deeds.includes(text)) { S.deeds.push(text); sys(`因果：${text}。井記住了這件事。`, 'deed'); }
+  ui();
+}
+async function fightSquad(g) {
+  const G = (PACK.groups || {})[g]; if (!G) return 'none';
+  const alive = squadAlive(g);
+  while (alive.length) {
+    const id = alive[0], e = enemyById(id);
+    await say(alive.length > 1 ? `${e.n}衝在最前面。${alive.slice(1).map(x => enemyById(x).n).join('、')}在後面等著。` : `只剩下${e.n}了。`);
+    const r = await fight(e);
+    if (r !== 'win') return r;
+    alive.shift();
+    S.flags['dead_' + id] = 1;
+    addDeed('kill_' + id, `你殺了${e.n}（${G.name}）`);
+    sys(`【${G.name}】${alive.length ? `剩下 ${alive.length} 人：${alive.map(x => enemyById(x).n).join('、')}` : '全員死亡'}`, alive.length ? 'mind' : 'bad');
+  }
+  return 'wiped';
+}
+const LIE_TARGET = { id: '', n: '對方', maxHp: 0, hp: 1, acc: 0, mul: 1, parts: [], said: {} };
+function mergeDefaults() {
+  PACK.removed = PACK.removed || []; PACK.groups = PACK.groups || {};
+  const rm = PACK.removed;
+  for (const ev of DEFAULT_EVENTS) if (!PACK.events.some(e => e.id === ev.id) && !rm.includes('ev:' + ev.id)) PACK.events.push(clone(ev));
+  for (const [k, b] of Object.entries(DEFAULT_BUFFS)) if (!PACK.buffs[k] && !rm.includes('buff:' + k)) PACK.buffs[k] = clone(b);
+  for (const [k, e] of Object.entries(DEFAULT_ENEMIES)) if (!PACK.enemies[k] && !rm.includes('enemy:' + k)) PACK.enemies[k] = clone(e);
+  for (const [k, g] of Object.entries(DEFAULT_GROUPS)) if (!PACK.groups[k] && !rm.includes('group:' + k)) PACK.groups[k] = clone(g);
+}
+function markRemoved(kind, id) { PACK.removed = PACK.removed || []; if (!PACK.removed.includes(kind + ':' + id)) PACK.removed.push(kind + ':' + id); }
+
+/* ---- 編輯器：小隊 ---- */
+function edGroups(list, form) {
+  PACK.groups = PACK.groups || {};
+  const ids = Object.keys(PACK.groups);
+  list.append(h('div', { class: 'ehead' }, '小隊', btn('＋ 新增', () => { const id = 'group_' + Date.now().toString(36); PACK.groups[id] = { name: '新小隊', members: [] }; ED.sel = ids.length; dirty(); renderEditor(); })));
+  ids.forEach((id, i) => { const g = PACK.groups[id]; list.append(listItem(g.name || id, `${(g.members || []).length} 人`, ED.sel === i, () => { ED.sel = i; renderEditor(); })); });
+  const id = ids[ED.sel]; if (!id) { form.append(h('p', { class: 'empty' }, '還沒有小隊。')); return; }
+  const g = PACK.groups[id]; g.members = g.members || [];
+  const re = () => renderEditor();
+  const rows = h('div', { class: 'efx' });
+  g.members.forEach((m, i) => rows.append(h('div', { class: 'erow efx-row' }, h('b', {}, `第 ${i + 1} 個上場`), bind(g.members, i, 'select', { options: optsFor('enemy').filter(([k]) => k !== 'random') }), btn('↑', () => { if (i) { [g.members[i - 1], g.members[i]] = [g.members[i], g.members[i - 1]]; dirty(); re(); } }), btn('✕', () => { g.members.splice(i, 1); dirty(); re(); }, 'danger sm'))));
+  form.append(h('div', { class: 'etop' }, h('h2', {}, g.name), delBtn(() => { delete PACK.groups[id]; markRemoved('group', id); ED.sel = 0; dirty(); re(); })),
+    h('div', { class: 'grid' }, fld('小隊 ID（事件用這個名稱引用）', h('input', { type: 'text', value: id, disabled: true })), fld('名稱', bind(g, 'name'))),
+    h('h3', {}, '成員（依上場順序）'), rows,
+    btn('＋ 成員', () => { g.members.push(optsFor('enemy')[1] ? optsFor('enemy')[1][0] : 'starve'); dirty(); re(); }),
+    h('p', { class: 'hint' }, '成員是「敵人」分頁裡的敵人。建議勾選「不會隨機出現」，讓他們只在你安排的事件裡登場。在事件裡用「小隊戰鬥」效果開打：死掉的成員會一直死著，下次再遇到就少一個人。條件可以用「某成員已死／還活著」「小隊有人死了／沒人死」。文字裡寫 {squad:小隊ID} 會變成還活著的成員名單，{squadN:小隊ID} 會變成人數。'));
+}
+
 /* ================= 內容包：載入、套用 ================= */
 const BASE_ENEMIES = JSON.parse(JSON.stringify(ENEMIES));
 const BASE_ENDINGS = JSON.parse(JSON.stringify(ENDINGS));
 let PACK = null;
 const clone = o => JSON.parse(JSON.stringify(o));
-function defaultPack() { return { format: 'well-pack', version: 1, stamp: 'default', events: clone(DEFAULT_EVENTS), buffs: clone(DEFAULT_BUFFS), enemies: {}, endings: {}, disabled: [] }; }
-function normalizePack() { for (const [k, v] of [['events', []], ['buffs', {}], ['enemies', {}], ['endings', {}], ['disabled', []]]) if (!PACK[k]) PACK[k] = v; }
+function defaultPack() { return { format: 'well-pack', version: 2, stamp: 'default', events: clone(DEFAULT_EVENTS), buffs: clone(DEFAULT_BUFFS), enemies: clone(DEFAULT_ENEMIES), groups: clone(DEFAULT_GROUPS), endings: {}, disabled: [], removed: [] }; }
+function normalizePack() { for (const [k, v] of [['events', []], ['buffs', {}], ['enemies', {}], ['groups', {}], ['endings', {}], ['disabled', []], ['removed', []]]) if (!PACK[k]) PACK[k] = v; mergeDefaults(); }
 function loadPack() {
   let emb = null; try { emb = JSON.parse(document.getElementById('wellpack').textContent); } catch (e) {}
   const stored = store.get('well.pack');
@@ -2392,7 +2544,7 @@ function loadPack() {
 function savePack() { store.set('well.pack', PACK); }
 function allEnemies() { const out = []; ENEMIES.forEach((pool, L) => pool.forEach(e => out.push({ ...e, layer: L }))); return out; }
 function enemyById(id) {
-  if (!id || id === 'random') return pick(ENEMIES[clamp(S.layer, 0, 2)].length ? ENEMIES[clamp(S.layer, 0, 2)] : ENEMIES.flat());
+  if (!id || id === 'random') { const pool = ENEMIES[clamp(S.layer, 0, 2)].filter(e => !e.noRandom); return pick(pool.length ? pool : BASE_ENEMIES[clamp(S.layer, 0, 2)]); }
   for (const pool of ENEMIES) { const e = pool.find(x => x.id === id); if (e) return e; }
   if (id === 'butcher' && typeof BUTCHER !== 'undefined') return BUTCHER;
   if (id === 'gang' && typeof GANG !== 'undefined') return GANG;
@@ -2410,14 +2562,14 @@ function applyPack() {
   for (let i = EV.length - 1; i >= 0; i--) if (EV[i].data) EV.splice(i, 1);
   for (const ev of PACK.events) {
     if (ev.off) continue;
-    EV.push({ id: ev.id, type: ev.type || 'omen', layers: ev.layers && ev.layers.length ? ev.layers : [0, 1, 2], data: true, cond: ev.cond && Object.keys(ev.cond).length ? () => condOk(ev.cond) : null, run: () => runData(ev) });
+    EV.push({ id: ev.id, type: ev.type || 'omen', layers: ev.layers && ev.layers.length ? ev.layers : [0, 1, 2], data: true, prio: !!ev.prio, cond: ev.cond && Object.keys(ev.cond).length ? () => condOk(ev.cond) : () => true, run: () => runData(ev) });
   }
 }
 
 /* ================= 資料事件引擎 ================= */
 function tpl(t) {
   const ps = party();
-  return String(t == null ? '' : t).replace(/\{name\}/g, S ? S.name : '你').replace(/\{weapon\}/g, S ? S.weapon.n : '武器').replace(/\{bg\}/g, S ? BGS[S.bg].n : '').replace(/\{ally\}/g, ps.length ? COMPS[pick(ps)].n : '你自己');
+  return String(t == null ? '' : t).replace(/\{name\}/g, S ? S.name : '你').replace(/\{weapon\}/g, S ? S.weapon.n : '武器').replace(/\{bg\}/g, S ? BGS[S.bg].n : '').replace(/\{ally\}/g, ps.length ? COMPS[pick(ps)].n : '你自己').replace(/\{squad:(\w+)\}/g, (m, g) => S && S.st ? (squadAlive(g).map(x => enemyById(x).n).join('、') || '沒有人') : m).replace(/\{squadN:(\w+)\}/g, (m, g) => S && S.st ? (CN_NUM[squadAlive(g).length] || squadAlive(g).length) : m);
 }
 function richText(t) {
   return tpl(t).split(/\n+/).filter(x => x.trim()).map(p => p.replace(/\*([^*]+)\*/g, '<span class="whisper">$1</span>').replace(/「([^」<]*)」/g, '<span class="q">「$1」</span>'));
@@ -2427,8 +2579,14 @@ function condOk(c) {
   if (c.bg && c.bg.length && !c.bg.includes(S.bg)) return false;
   if (c.item && !has(c.item, +c.count || 1)) return false;
   if (c.noitem && has(c.noitem)) return false;
-  if (c.flag && !S.flags[c.flag]) return false;
-  if (c.noflag && S.flags[c.noflag]) return false;
+  const fl = v => String(v || '').split(/[,，\s]+/).filter(Boolean);
+  if (fl(c.flag).some(f => !S.flags[f])) return false;
+  if (fl(c.noflag).some(f => S.flags[f])) return false;
+  if (c.dead && !S.flags['dead_' + c.dead]) return false;
+  if (c.alive && S.flags['dead_' + c.alive]) return false;
+  const gm = g => (((PACK.groups || {})[g] || {}).members || []);
+  if (c.anyDead && !gm(c.anyDead).some(m => S.flags['dead_' + m])) return false;
+  if (c.noneDead && gm(c.noneDead).some(m => S.flags['dead_' + m])) return false;
   if (c.party && !inParty(c.party)) return false;
   if (c.partyAny && !party().length) return false;
   if (c.buff && !hasBuff(c.buff)) return false;
@@ -2441,16 +2599,23 @@ async function luck(target, label) {
   return { ok };
 }
 async function resolveChoice(c) {
-  await applyEffects(c.pre);
+  const j0 = await applyEffects(c.pre); if (j0) return j0;
   let out;
   if (c.check && c.check.stat) {
-    const r = c.check.stat === 'luck' ? await luck(clamp(+c.check.mod || 50, 1, 99), c.check.label) : await check(c.check.stat, +c.check.mod || 0, c.check.label || undefined);
+    let r;
+    if (c.lie && c.check.stat !== 'luck') {
+      const wit = c.lie === true || c.lie === 'all' ? party() : party().filter(id => ((S.witness || {})[c.lie] || []).includes(id));
+      TALKCTX = { mods: [] };
+      try { await chime({ lie: true, note: '判定' }, LIE_TARGET, wit); r = await check(c.check.stat, +c.check.mod || 0, c.check.label || undefined); }
+      catch (x) { TALKCTX = null; throw x; }
+      const ctx = TALKCTX; TALKCTX = null; await afterChime(ctx, LIE_TARGET, 'end');
+    } else r = c.check.stat === 'luck' ? await luck(clamp(+c.check.mod || 50, 1, 99), c.check.label) : await check(c.check.stat, +c.check.mod || 0, c.check.label || undefined);
     out = r.ok ? c.ok : c.fail;
   } else out = c.then;
   if (!out) return null;
   if (out.text) await say(...richText(out.text));
-  await applyEffects(out.effects);
-  return out.goto || null;
+  const j = await applyEffects(out.effects);
+  return j || out.goto || null;
 }
 async function runData(ev) {
   if (!ev.nodes || !ev.nodes.start) { await say('（這個事件還沒有內容。）'); return; }
@@ -2458,7 +2623,8 @@ async function runData(ev) {
   while (id && n++ < 60) {
     const node = ev.nodes[id]; if (!node) break;
     if (node.text) await say(...richText(node.text));
-    await applyEffects(node.effects);
+    const jn = await applyEffects(node.effects);
+    if (jn) { id = jn; continue; }
     if (node.auto) { id = await resolveChoice(node.auto); continue; }
     const chs = (node.choices || []).filter(c => condOk(c.cond));
     if (!chs.length) break;
@@ -2467,6 +2633,7 @@ async function runData(ev) {
   }
 }
 async function applyEffects(list) {
+  let jump = null;
   for (const f of list || []) {
     if (!f || !f.t) continue;
     if (f.cond && !condOk(f.cond)) continue;
@@ -2484,7 +2651,10 @@ async function applyEffects(list) {
       case 'unbuff': removeBuff(f.id); break;
       case 'flag': S.flags[f.id] = f.v == null || f.v === '' ? 1 : f.v; if (f.msg) sys(tpl(f.msg), 'good'); ui(); break;
       case 'trust': for (const id of (!f.who || f.who === 'all' ? party() : [f.who])) if (id !== f.except) trust(id, n); break;
-      case 'fight': await fight(enemyById(f.enemy)); break;
+      case 'fight': { const r = await fight(enemyById(f.enemy)); if (r === 'win' && f.win) jump = f.win; else if (r !== 'win' && f.lose) jump = f.lose; break; }
+      case 'squad': { const r = await fightSquad(f.group); if (r === 'wiped' && f.win) jump = f.win; else if (r !== 'wiped' && f.lose) jump = f.lose; break; }
+      case 'deed': addDeed(f.id, tpl(f.text || '')); break;
+      case 'witness': { S.witness = S.witness || {}; const ps = party(); S.witness[f.deed || 'deed'] = ps; if (ps.length) sys(`${ps.map(x => COMPS[x].n).join('、')}看見了你做的事。`, 'mind'); break; }
       case 'injury': if (INJ[f.id]) addInj(f.id); break;
       case 'cure': if (f.id === 'all') { S.inj = []; sys('傷勢全部痊癒了', 'good'); ui(); } else if (S.inj.includes(f.id)) { cureInj(f.id); sys(`${INJ[f.id].n} 痊癒了`, 'good'); } break;
       case 'lore': gainLore(tpl(f.text || '')); break;
@@ -2493,6 +2663,7 @@ async function applyEffects(list) {
       case 'end': throw new End(ENDINGS[f.ending] ? f.ending : 'dead', tpl(f.cause || ''));
     }
   }
+  return jump;
 }
 
 /* ================= 增減益 ================= */
@@ -2505,10 +2676,19 @@ function addBuff(id, dur) {
   const left = dur != null && dur !== '' ? +dur : (+d.dur || 0);
   const ex = S.buffs.find(b => b.id === id);
   if (ex) ex.left = left || null; else S.buffs.push({ id, left: left || null });
-  sys(`狀態：${d.kind === 'debuff' ? '陷入' : '獲得'}【${d.name}】${left ? `（${left} 間房間）` : ''}${fxText(d) ? '：' + fxText(d) : ''}`, d.kind === 'debuff' ? 'bad' : d.kind === 'mixed' ? 'mind' : 'good');
+  statusMsg(d, true, left, !!ex);
   ui();
 }
-function removeBuff(id) { const d = buffDef(id), b = (S.buffs || []).length; S.buffs = (S.buffs || []).filter(x => x.id !== id); if (d && S.buffs.length < b) sys(`狀態：【${d.name}】消失了`); ui(); }
+function statusMsg(d, on, left, refresh) {
+  const el = document.createElement('div');
+  el.className = 'stmsg ' + (d.kind || 'buff') + (on ? '' : ' off');
+  const fx = fxText(d);
+  el.innerHTML = on
+    ? `<b>${refresh ? '◆ 狀態延長' : d.kind === 'debuff' ? '◆ 陷入狀態' : '◆ 獲得狀態'}【${d.name}】</b>${fx ? `<span>${fx}</span>` : ''}<span class="dur">${left ? `持續 ${left} 間房間` : '持續到被移除'}</span>${d.desc ? `<i>${d.desc}</i>` : ''}`
+    : `<b>◇【${d.name}】消失了</b>${fx ? `<span>不再生效：${fx}</span>` : ''}`;
+  thread.appendChild(el); scrollDown();
+}
+function removeBuff(id) { const d = buffDef(id), b = (S.buffs || []).length; S.buffs = (S.buffs || []).filter(x => x.id !== id); if (d && S.buffs.length < b) statusMsg(d, false); ui(); }
 function buffSum(key) { let v = 0; for (const b of S.buffs || []) { const d = buffDef(b.id); if (d && d.mods && +d.mods[key]) v += +d.mods[key]; } return v; }
 function buffParts(key) { const out = []; for (const b of S.buffs || []) { const d = buffDef(b.id); if (d && d.mods && +d.mods[key]) out.push([+d.mods[key], d.name]); } return out; }
 function fxText(d) {
@@ -2522,10 +2702,10 @@ async function tickBuffs() {
   for (const b of [...(S.buffs || [])]) {
     const d = buffDef(b.id); if (!d) continue;
     const pr = d.perRoom || {};
-    if (+pr.hp > 0) heal(+pr.hp); else if (+pr.hp < 0) hurt(-pr.hp, `【${d.name}】奪走了你最後一口氣。`);
-    if (+pr.san > 0) calm(+pr.san); else if (+pr.san < 0) mind(-pr.san, `【${d.name}】吞沒了你。`);
-    if (+pr.hunger) S.hunger = clamp(S.hunger + +pr.hunger, 0, 100);
-    if (b.left) { b.left--; if (b.left <= 0) { S.buffs = S.buffs.filter(x => x !== b); sys(`狀態：【${d.name}】消失了`); } }
+    if (+pr.hp > 0) heal(+pr.hp, d.name); else if (+pr.hp < 0) hurt(-pr.hp, `【${d.name}】奪走了你最後一口氣。`, d.name);
+    if (+pr.san > 0) calm(+pr.san, d.name); else if (+pr.san < 0) mind(-pr.san, `【${d.name}】吞沒了你。`, d.name);
+    if (+pr.hunger) { S.hunger = clamp(S.hunger + +pr.hunger, 0, 100); sys(`${SRC(d.name)}飢餓 ${+pr.hunger > 0 ? '+' : '−'}${Math.abs(+pr.hunger)}（${S.hunger}）`, +pr.hunger > 0 ? 'bad' : 'good'); }
+    if (b.left) { b.left--; if (b.left <= 0) { S.buffs = S.buffs.filter(x => x !== b); statusMsg(d, false); } }
   }
   ui();
 }
@@ -2575,7 +2755,10 @@ const EFX = {
   cure: ['治癒', [['id', '傷勢', 'injall']]],
   flag: ['設定旗標', [['id', '旗標名稱', 'text'], ['msg', '提示訊息', 'text']]],
   trust: ['同伴信任', [['who', '對象', 'who'], ['n', '數值', 'number'], ['except', '排除', 'who0']]],
-  fight: ['戰鬥', [['enemy', '敵人', 'enemy']]],
+  fight: ['戰鬥', [['enemy', '敵人', 'enemy'], ['win', '打贏後前往', 'node'], ['lose', '逃跑或和解後前往', 'node']]],
+  squad: ['小隊戰鬥', [['group', '小隊', 'group'], ['win', '全滅後前往', 'node'], ['lose', '沒打完（逃跑或和解）前往', 'node']]],
+  deed: ['記下因果', [['id', '旗標名稱（之後可當條件）', 'text'], ['text', '因果描述（玩家側欄看得到）', 'text']]],
+  witness: ['同伴目擊', [['deed', '目擊名稱（謊話選項用）', 'text']]],
   lore: ['禁忌知識', [['text', '知識片段', 'text']]],
   weapon: ['更換武器', [['name', '名稱', 'text'], ['dn', '骰數', 'number'], ['ds', '骰面', 'number'], ['dp', '加值', 'number']]],
   end: ['結局', [['ending', '結局', 'ending'], ['cause', '結局描述', 'textarea']]]
@@ -2590,6 +2773,10 @@ function optsFor(kind) {
   if (kind === 'enemy') return [['random', '本層隨機'], ...allEnemies().map(e => [e.id, `${e.n}（第${e.layer + 1}層）`]), ['butcher', '井番'], ['gang', '刀疤']];
   if (kind === 'ending') return Object.keys(ENDINGS).map(k => [k, ENDINGS[k].t]);
   if (kind === 'party') return [['', '（無）'], ...WHO.slice(1)];
+  if (kind === 'node') return [['', '（照原本的「接下來」）'], ...Object.keys((ED.curEv || {}).nodes || {}).map(k => [k, k === 'start' ? '開場節點' : k])];
+  if (kind === 'group') return Object.keys(PACK.groups || {}).map(k => [k, PACK.groups[k].name || k]);
+  if (kind === 'group0') return [['', '（無）'], ...Object.keys(PACK.groups || {}).map(k => [k, PACK.groups[k].name || k])];
+  if (kind === 'enemy0') return [['', '（無）'], ...allEnemies().map(e => [e.id, e.n])];
   return [];
 }
 function dirty() {
@@ -2624,13 +2811,13 @@ function closeEditor() {
   $('#title').hidden = false; S = null; resetBar(); gallery(); window.scrollTo(0, 0);
 }
 function renderEditor() {
-  const tabs = [['events', '事件'], ['buffs', '增減益'], ['enemies', '敵人'], ['endings', '結局'], ['io', '匯入／匯出']];
+  const tabs = [['events', '事件'], ['buffs', '增減益'], ['enemies', '敵人'], ['groups', '小隊'], ['endings', '結局'], ['io', '匯入／匯出']];
   $('#edTabs').innerHTML = '';
   for (const [k, l] of tabs) $('#edTabs').append(h('button', { class: 'etab' + (ED.tab === k ? ' on' : ''), type: 'button', onclick: () => { ED.tab = k; ED.sel = 0; renderEditor(); } }, l));
   const list = $('#edList'), form = $('#edForm');
   list.innerHTML = ''; form.innerHTML = '';
   list.hidden = ED.tab === 'io';
-  ({ events: edEvents, buffs: edBuffs, enemies: edEnemies, endings: edEndings, io: edIO })[ED.tab](list, form);
+  ({ events: edEvents, buffs: edBuffs, enemies: edEnemies, groups: edGroups, endings: edEndings, io: edIO })[ED.tab](list, form);
 }
 function listItem(label, sub, on, fn, off) { return h('button', { class: 'eitem' + (on ? ' on' : '') + (off ? ' off' : ''), type: 'button', onclick: fn }, h('b', {}, label), sub ? h('small', {}, sub) : null); }
 
@@ -2654,17 +2841,19 @@ function edEvents(list, form) {
 }
 function evForm(ev, form) {
   const re = () => renderEditor();
+  ED.curEv = ev;
   const layerBox = h('span', { class: 'chk' }, ...[0, 1, 2].map(L => { const c = h('input', { type: 'checkbox' }); c.checked = (ev.layers || []).includes(L); c.onchange = () => { ev.layers = [0, 1, 2].filter(x => x === L ? c.checked : (ev.layers || []).includes(x)); dirty(); }; return h('label', {}, c, `第${L + 1}層`); }));
   const bgSel = h('select', {}, ...Object.keys(BGS).map(k => h('option', { value: k }, BGS[k].n)));
   form.append(
     h('div', { class: 'etop' }, h('h2', {}, ev.title || ev.id),
-      h('div', { class: 'erow' }, bgSel, btn('▶ 試玩這個事件', () => testEvent(ev, bgSel.value), 'pri'), btn('複製', () => { const c = clone(ev); c.id = ev.id + '_copy'; c.title = (ev.title || '') + '（複製）'; PACK.events.splice(ED.sel + 1, 0, c); ED.sel++; dirty(); re(); }), delBtn(() => { PACK.events.splice(ED.sel, 1); ED.sel = 0; dirty(); re(); }))),
+      h('div', { class: 'erow' }, bgSel, btn('▶ 試玩這個事件', () => testEvent(ev, bgSel.value), 'pri'), btn('複製', () => { const c = clone(ev); c.id = ev.id + '_copy'; c.title = (ev.title || '') + '（複製）'; PACK.events.splice(ED.sel + 1, 0, c); ED.sel++; dirty(); re(); }), delBtn(() => { markRemoved('ev', ev.id); PACK.events.splice(ED.sel, 1); ED.sel = 0; dirty(); re(); }))),
     h('div', { class: 'grid' },
       fld('事件 ID（英數，不可重複）', bind(ev, 'id')),
       fld('標題（安價的標題）', bind(ev, 'title', 'text', { after: () => { form.querySelector('h2').textContent = ev.title; } })),
       fld('類型（決定門口提示）', bind(ev, 'type', 'select', { options: Object.entries(TYPEN).filter(([k]) => k !== 'camp' && k !== 'fight').concat([['fight', '遭遇']]) })),
       fld('出現在', layerBox),
-      fld('停用', bind(ev, 'off', 'check'))
+      fld('停用', bind(ev, 'off', 'check')),
+      fld('優先出現（條件成立時一定會出現在門口）', bind(ev, 'prio', 'check'))
     ),
     condBox(ev, 'cond', '事件出現的條件')
   );
@@ -2700,7 +2889,7 @@ function nodeCard(ev, nid) {
     card.append(fld('安價的標題（空白＝用事件標題）', bind(node, 'prompt'), 'wide'));
     (node.choices = node.choices || []).forEach((c, i) => card.append(h('div', { class: 'ccard' },
       h('div', { class: 'erow' }, h('b', {}, `選項 ${i + 1}`), btn('↑', () => { if (i) { [node.choices[i - 1], node.choices[i]] = [node.choices[i], node.choices[i - 1]]; dirty(); re(); } }), btn('↓', () => { if (i < node.choices.length - 1) { [node.choices[i + 1], node.choices[i]] = [node.choices[i], node.choices[i + 1]]; dirty(); re(); } }), delBtn(() => { node.choices.splice(i, 1); dirty(); re(); })),
-      h('div', { class: 'grid' }, fld('選項文字', bind(c, 'text')), fld('小字說明', bind(c, 'note', 'text', { ph: '例如：力量判定' })), fld('殘忍的選項（紅色）', bind(c, 'grim', 'check'))),
+      h('div', { class: 'grid' }, fld('選項文字', bind(c, 'text')), fld('小字說明', bind(c, 'note', 'text', { ph: '例如：力量判定' })), fld('殘忍的選項（紅色）', bind(c, 'grim', 'check')), fld('謊話（填目擊名稱；all＝所有同伴都能拆穿）', bind(c, 'lie', 'text', { ph: '例如 family' }))),
       condBox(c, 'cond', '選項出現的條件'),
       choiceBody(ev, c, false))));
     card.append(btn('＋ 新增選項', () => { node.choices.push({ text: '新選項' }); dirty(); re(); }));
@@ -2755,12 +2944,16 @@ function condBox(owner, key, label) {
       fld('限定出身（不勾＝全部）', bgs, 'wide'),
       fld('需要道具', bind(c, 'item', 'select', { options: [['', '（無）'], ...optsFor('item')] })),
       fld('沒有道具', bind(c, 'noitem', 'select', { options: [['', '（無）'], ...optsFor('item')] })),
-      fld('需要旗標', bind(c, 'flag', 'text', { ph: '例如 knowPass' })),
-      fld('沒有旗標', bind(c, 'noflag')),
+      fld('需要旗標（多個用逗號分隔）', bind(c, 'flag', 'text', { ph: '例如 knowPass' })),
+      fld('沒有旗標（多個用逗號分隔）', bind(c, 'noflag')),
       fld('同伴在隊伍中', bind(c, 'party', 'select', { options: optsFor('party') })),
       fld('需要狀態', bind(c, 'buff', 'select', { options: [['', '（無）'], ...optsFor('buff')] })),
       fld('禁忌知識至少', bind(c, 'lore', 'number')),
-      fld('至少一名同伴', bind(c, 'partyAny', 'check'))));
+      fld('至少一名同伴', bind(c, 'partyAny', 'check')),
+      fld('這個敵人已死', bind(c, 'dead', 'select', { options: optsFor('enemy0') })),
+      fld('這個敵人還活著', bind(c, 'alive', 'select', { options: optsFor('enemy0') })),
+      fld('小隊有人死了', bind(c, 'anyDead', 'select', { options: optsFor('group0') })),
+      fld('小隊沒人死', bind(c, 'noneDead', 'select', { options: optsFor('group0') }))));
 }
 
 /* ---- 增減益 ---- */
@@ -2775,7 +2968,7 @@ function edBuffs(list, form) {
   upd();
   const idIn = h('input', { type: 'text', value: id });
   idIn.onchange = () => { const nn = idIn.value.trim(); if (!nn || PACK.buffs[nn]) { idIn.value = id; return; } const o = {}; for (const k of Object.keys(PACK.buffs)) o[k === id ? nn : k] = PACK.buffs[k]; PACK.buffs = o; dirty(); renderEditor(); };
-  form.append(h('div', { class: 'etop' }, h('h2', {}, b.name), h('div', { class: 'erow' }, delBtn(() => { delete PACK.buffs[id]; ED.sel = 0; dirty(); renderEditor(); }))),
+  form.append(h('div', { class: 'etop' }, h('h2', {}, b.name), h('div', { class: 'erow' }, delBtn(() => { delete PACK.buffs[id]; markRemoved('buff', id); ED.sel = 0; dirty(); renderEditor(); }))),
     h('div', { class: 'grid' },
       fld('狀態 ID（事件用這個名稱引用它）', idIn),
       fld('名稱', bind(b, 'name', 'text', { after: upd })),
@@ -2809,12 +3002,12 @@ function edEnemies(list, form) {
   const partsTa = h('textarea', { rows: 6, class: 'mono' }); partsTa.value = w.parts ? JSON.stringify(w.parts, null, 1) : '';
   const pmsg = h('span', { class: 'emsg' });
   partsTa.oninput = () => { if (!partsTa.value.trim()) { delete w.parts; commit(); dirty(); pmsg.textContent = '使用預設部位'; return; } try { w.parts = JSON.parse(partsTa.value); commit(); dirty(); pmsg.textContent = '已套用'; } catch (e) { pmsg.textContent = 'JSON 錯誤'; } };
-  form.append(h('div', { class: 'etop' }, h('h2', {}, w.n), h('div', { class: 'erow' }, PACK.enemies[x.id] ? delBtn(() => { delete PACK.enemies[x.id]; dirty(); renderEditor(); }) : null, PACK.enemies[x.id] && !x.custom ? h('small', { class: 'hint' }, '刪除＝還原成內建版本') : null)),
+  form.append(h('div', { class: 'etop' }, h('h2', {}, w.n), h('div', { class: 'erow' }, PACK.enemies[x.id] ? delBtn(() => { delete PACK.enemies[x.id]; if (x.custom) markRemoved('enemy', x.id); ED.sel = 0; dirty(); renderEditor(); }) : null, PACK.enemies[x.id] && !x.custom ? h('small', { class: 'hint' }, '刪除＝還原成內建版本') : null)),
     h('div', { class: 'grid' },
       fld('名稱', b('n')), fld('出現在第幾層（0／1／2）', b('layer', 'number')), fld('生命', b('hp', 'number')), fld('命中（%）', b('acc', 'number')),
       fld('傷害（骰數、骰面、加值）', dIn), fld('人形（可以搜身、割肉）', b('human', 'check')), fld('野獸', b('beast', 'check')), fld('逃跑修正', b('flee', 'number')),
       fld('感染機率', b('inf', 'number')), fld('流血機率', b('bleed', 'number')), fld('打斷手臂機率', b('brk', 'number')),
-      fld('每次命中 理智−', b('sanHit', 'number')), fld('登場時 理智−', b('sanIntro', 'number')), fld('每回合哭聲 理智−', b('cry', 'number')), fld('停用', b('off', 'check'))),
+      fld('每次命中 理智−', b('sanHit', 'number')), fld('登場時 理智−', b('sanIntro', 'number')), fld('每回合哭聲 理智−', b('cry', 'number')), fld('不會隨機出現（只在事件裡登場）', b('noRandom', 'check')), fld('停用', b('off', 'check'))),
     fld('登場描述', b('intro', 'textarea', { rows: 3 }), 'wide'), fld('死亡描述', b('die', 'textarea', { rows: 2 }), 'wide'), fld('殺死你時的描述', b('deathT', 'textarea', { rows: 2 }), 'wide'),
     fld('命中你時的描述（一行一句，隨機抽）', lines('hitT', 3), 'wide'),
     fld('掉落道具 ID（逗號分隔）：' + Object.keys(ITEMS).join(' '), lootIn, 'wide'),
@@ -2914,7 +3107,7 @@ async function testEvent(ev, bg) {
 async function intro() {
   mkPost('host op', '井主 ◆W3ll/Ab', `<div class="body"><h2>【安科】無光深井【飢餓・絕望・同行者】</h2>
     <p>灰沼鎮的井很深。鎮上的人把罪人、瘋子和多餘的嘴扔下去，然後蓋上石板。</p>
-    <p>本串規則：</p><p>・行動由<b>安價</b>決定。判定由 <b>1D100</b> 決定，擲出的點數小於等於目標值即成功。<br>・01–05 大成功，96–100 大失敗。<br>・ゾロ目（11、22……99）會引來井的注視。<br>・飢餓每走一間房間就會上升。火把會燒完。<br>・同伴會餓，會記仇，會在你睡著的時候做決定。<br>・死了就是死了。</p><p>魅力影響同伴的信任上升得多快，也影響所有交談的判定。戰鬥中可以「交談」：對手會認出你是什麼人，能說的話也會隨對手的處境改變。同伴會插嘴：信任你的人會替你說話，甚至幫你圓謊；不信任你的人會拆穿你，或是在一旁看你出醜。但面對會害死所有人的強敵時，沒有人會拆你的台。</p><p>有些話要先在井裡「知曉」了才說得出口：屍體的手勢、從敵人嘴裡逼出的暗號、刻在床頭的名字。你知道的事會列在側欄。</p><p>井裡有些東西比人類古老。理解它們會得到「禁忌知識」，代價是理智的上限。你的出身也決定了飢民、邪教徒和罪犯怎麼看你。</p><p>標題畫面的「編輯器」可以修改事件、狀態、敵人和結局，也能匯出成內容包、劇本文字或完整的遊戲檔。</p><p>操作：點擊畫面（或按空白鍵）推進文字；右上角「自動」會自動推進，遇到安價時停下。戰鬥中攻擊可以瞄準部位，打斷手腳會削弱敵人。</p></div>`);
+    <p>本串規則：</p><p>・行動由<b>安價</b>決定。判定由 <b>1D100</b> 決定，擲出的點數小於等於目標值即成功。<br>・01–05 大成功，96–100 大失敗。<br>・ゾロ目（11、22……99）會引來井的注視。<br>・飢餓每走一間房間就會上升。火把會燒完。<br>・同伴會餓，會記仇，會在你睡著的時候做決定。<br>・死了就是死了。</p><p>魅力影響同伴的信任上升得多快，也影響所有交談的判定。戰鬥中可以「交談」：對手會認出你是什麼人，能說的話也會隨對手的處境改變。同伴會插嘴：信任你的人會替你說話，甚至幫你圓謊；不信任你的人會拆穿你，或是在一旁看你出醜。但面對會害死所有人的強敵時，沒有人會拆你的台。</p><p>有些話要先在井裡「知曉」了才說得出口：屍體的手勢、從敵人嘴裡逼出的暗號、刻在床頭的名字。你知道的事會列在側欄。</p><p>井會記住你做過的事。你做過的事會改變之後遇到的人，記在側欄的「因果」裡。說謊的時候，只有親眼看見的同伴才拆穿得了你。</p><p>井裡有些東西比人類古老。理解它們會得到「禁忌知識」，代價是理智的上限。你的出身也決定了飢民、邪教徒和罪犯怎麼看你。</p><p>標題畫面的「編輯器」可以修改事件、狀態、敵人和結局，也能匯出成內容包、劇本文字或完整的遊戲檔。</p><p>操作：點擊畫面（或按空白鍵）推進文字；右上角「自動」會自動推進，遇到安價時停下。戰鬥中攻擊可以瞄準部位，打斷手腳會削弱敵人。</p></div>`);
   await sleep(700);
   await say('那麼，第一個安價。', '這次下井的，是什麼人？');
   const bg = await choose(Object.keys(BGS).map(k => {
