@@ -246,7 +246,8 @@ const ITEMS = {
   coin: { n: '舊銀幣', d: '下面的人還收' },
   lockpick: { n: '開鎖工具', d: '開鎖時使用' },
   rope: { n: '粗麻繩', d: '很長，很結實' },
-  journal: { n: '瓦倫的手記', d: '字跡工整得可怕' }
+  journal: { n: '瓦倫的手記', d: '字跡工整得可怕' },
+  whistle: { n: '骨哨', d: '吹起來沒有聲音。狗聽得見。' }
 };
 const FOODS = ['bread', 'meat', 'mushroom', 'manflesh'];
 const INJ = {
@@ -527,6 +528,7 @@ function meter(id, v, max, txt, warn) {
   el.querySelector('.fill').style.width = clamp(v / max * 100, 0, 100) + '%';
   el.classList.toggle('warn', !!warn);
 }
+const KNOW = [['knowSign', '信徒的手勢'], ['knowPass', '信徒的暗號「母飽則眠」'], ['knowHem', '縫者的真名'], ['knowEllie', '育嬰室裡被刮掉的名字'], ['knowSated', '母的習性'], ['climbRoute', '逆井礦道'], ['plagueTruth', '瘟疫的真相'], ['suspectValen', '對瓦倫的懷疑'], ['readJournal', '瓦倫的計畫']];
 function trustWord(t) { return t < 20 ? '敵意' : t < 40 ? '戒備' : t < 70 ? '同行' : t < 90 ? '信賴' : '生死與共'; }
 function hungerWord(h) { return h < 30 ? '尚可' : h < 55 ? '餓' : h < 80 ? '很餓' : '瀕臨極限'; }
 function ui() {
@@ -547,6 +549,7 @@ function ui() {
     <section><h3>下井者</h3><div class="who">${S.name}</div><div class="ct" style="color:var(--ash);font-size:13px">${BGS[S.bg].n}・${S.weapon.n}（${S.weapon.d[0]}D${S.weapon.d[1]}${S.weapon.d[2] ? '+' + S.weapon.d[2] : ''}）</div><div class="stats">${st}</div></section>
     <section><h3>傷勢</h3><ul class="list inj">${inj}</ul></section>
     <section><h3>行囊</h3><ul class="list">${inv}</ul></section>
+    <section><h3>知曉</h3><ul class="list">${KNOW.filter(([k]) => S.flags[k]).map(([, n]) => `<li>${n}</li>`).join('') || '<li class="empty">你還什麼都不知道。</li>'}</ul></section>
     <section><h3>同行者</h3>${ps}${lost ? `<p class="lost">${lost}</p>` : ''}</section>`;
 }
 
@@ -714,12 +717,15 @@ const TALK = {
     { k: 'arm', t: '「你的手斷了。結束了。」', if: T.armless(e), run: async () => { await say('他低頭看了看自己垂著的手臂，好像這才發現。他坐了下來，靠著牆，不動了。'); return 'end'; } }
   ],
   sewn: e => [
-    { k: 'join', lie: true, t: '用手勢表示你也想加入他們', note: '洞察判定・偽裝', run: async () => { const r = await check('wit', T.bg('nun') ? 20 : 0, '偽裝'); if (r.ok) { await say('你指了指自己的嘴，又指了指下面，然後低下頭。', '信徒盯著你看了很久，終於讓開了路。經過他身邊時，他輕輕碰了碰你的嘴唇，像在預約什麼。'); mind(1); return 'end'; } await rage(e, '他看穿了你。他的鼻孔劇烈地翕張，喉嚨裡發出被縫住的咆哮。'); } },
+    { k: 'pass', lie: true, t: '【知曉】低聲說出：「母飽則眠。」', note: '魅力判定 +35・你知道信徒的暗號', if: S.flags.knowPass, run: async () => { const r = await check('cha', 35, '暗號'); if (r.ok) { await say('信徒僵住了。他慢慢抬起手，用兩根手指在自己縫死的嘴唇上點了兩下：口縫則安。', '他讓開了路。你經過時，他把一個小瓶子塞進你手裡，像是給新入教者的見面禮。'); give('tonic'); return 'end'; } await rage(e, '你說得太急了。信徒的眼睛瞇了起來：真正的信徒不會這麼急著證明自己。'); } },
+    { k: 'ask', t: '把他按在地上，逼問信徒之間怎麼相認', note: '力量判定', if: !S.flags.knowPass && (T.low(e) || T.lame(e) || T.armless(e)), run: async () => { const r = await check('str', 10, '逼問'); if (r.ok) { await say('你把他按在地上，膝蓋頂住他的喉嚨。他說不出話，只能瞪著你。', '然後他伸出手指，蘸著自己的血，在石板上寫了四個字：<span class="whisper">母飽則眠</span>。寫完，他用兩根手指在自己縫死的嘴唇上點了兩下。', '你明白了。這是問，那是答。'); S.flags.knowPass = 1; sys('得知了「信徒的暗號」', 'good'); weaken(e, 10); } else await say('他朝你臉上啐了一口血。縫線讓那口血噴得到處都是。'); } },
+    { k: 'join', lie: true, t: '用手勢表示你也想加入他們', note: S.flags.knowSign ? '洞察判定 +30・你在屍體上見過正確的手勢' : '洞察判定・偽裝', run: async () => { const r = await check('wit', (T.bg('nun') ? 20 : 0) + (S.flags.knowSign ? 30 : 0), '偽裝'); if (r.ok) { await say('你指了指自己的嘴，又指了指下面，然後低下頭。', '信徒盯著你看了很久，終於讓開了路。經過他身邊時，他輕輕碰了碰你的嘴唇，像在預約什麼。'); mind(1); return 'end'; } await rage(e, '他看穿了你。他的鼻孔劇烈地翕張，喉嚨裡發出被縫住的咆哮。'); } },
     { k: 'treat', t: '「你的傷口在化膿。讓我處理。」', note: '繃帶或苦艾草 −1', if: T.bg('medic') && (has('bandage') || has('herb')), run: async () => { take(has('herb') ? 'herb' : 'bandage'); await say('他猶豫了很久，才讓你靠近。你清掉縫線周圍的膿，敷上藥。他一直在發抖。', '處理完之後，他從袍子裡拿出一小瓶東西放在你手上，然後退回了壁龕。'); give('tonic'); trustAll(4); return 'end'; } },
     { k: 'kneel', t: '跟著他跪下，劃一個十字', note: '意志判定', if: T.bg('nun'), run: async () => { const r = await check('wil', 0, '共禱'); if (r.ok) { await say('你們面對面跪著。他的眼淚順著縫線流下來。', '你不知道他在禱告什麼。他也不知道你在禱告什麼。但你們禱告了很久。'); give('holy'); calm(1); return 'end'; } await say('他看出你的禱詞不對。不是錯，而是不對。'); await rage(e, '他站了起來。'); } },
     { k: 'cut', t: '割開他嘴上的縫線', note: '他已經沒力氣反抗了', if: T.low(e) || T.armless(e), run: async () => { await say('你按住他，用刀尖挑斷縫線。他沒有掙扎。', '線斷開的那一刻，他張開嘴。那是他好幾年來第一次發出聲音。', `${Q('……殺了我。')}`); const v = await choose([{ t: '照他說的做', v: 1 }, { t: '轉身離開', v: 0 }], '信徒'); if (v) { e.die = '你做了。他閉上眼睛之前，嘴角動了一下。那可能是笑。'; mind(1); return 'kill'; } await say('你走了。身後傳來他的聲音，嘶啞，不成調。他在唱歌。'); mind(2); return 'end'; } }
   ],
   bonedog: e => [
+    { k: 'whistle', t: '【知曉】吹響骨哨', note: '你在骨匠的工作室裡拿到的', if: has('whistle'), run: async () => { await say('你吹響骨哨。什麼聲音都沒有。', '骨犬卻停下了。牠坐下來，頭歪向一邊，像一條等主人下令的狗。你朝遠處一指，牠就朝那個方向小跑著消失了。'); return 'end'; } },
     { k: 'bone', t: '撿一根骨頭，扔向遠處', note: '洞察判定', run: async () => { const r = await check('wit', 0, '引開'); if (r.ok) { await say('骨頭在石頭上彈了幾下。骨犬轉過頭，看了你一眼，然後慢慢地朝骨頭走過去。', '牠還記得自己是一條狗。'); return 'end'; } await say('牠看都沒看那根骨頭。牠只看你。'); } },
     { k: 'sniff', t: '蹲下來，讓牠聞你的手', note: '意志判定', if: T.bg('robber'), run: async () => { const r = await check('wil', 15, '讓牠聞'); if (r.ok) { await say('牠把鼻子湊到你的手上，嗅了很久。墳土、屍水、陳年的棺木。', '牠趴了下來，把頭擱在前爪上。你從牠身邊走過，牠沒有動。'); return 'end'; } await say('牠咬了下去。'); hurt(2, '骨犬咬斷了你伸出去的手。'); } },
     { k: 'bless', t: '「主的造物，安息吧。」', note: '意志判定', if: T.bg('nun'), run: async () => { const r = await check('wil', 0, '祝禱'); if (r.ok) { await say('你把手按在牠的頭骨上。牠沒有咬你。', '牠慢慢跪下，那些縫上去的肉一塊一塊地鬆開、滑落。最後只剩下一副小小的、真正的狗骨頭。'); calm(2); e.die = '你在牠的骨頭旁邊站了一會兒。'; return 'kill'; } await say('牠聽不懂。或者牠聽得懂，但不在乎。'); } },
@@ -731,6 +737,8 @@ const TALK = {
     { k: 'r', t: '「那就讓他們來拿回去。」', note: '意志判定', if: T.bg('robber'), run: async () => { const r = await check('wil', 0, '頂嘴'); if (r.ok) { await say(`${W('……他們會的。')}低語說。然後它不再說話了。`); e.sanHit = 0; } else mind(2); } },
     { k: 'n', t: '「我知道。所以我來了。」', note: '意志判定', if: T.bg('nun'), run: async () => { const r = await check('wil', 15, '回答'); if (r.ok) { await say('低語停了很久。', `${W('……她在最下面。')}它說，聲音突然變得很像一個人，${W('她還在等你。')}`, '它讓開了路。'); calm(2); return 'end'; } mind(2); } },
     { k: 'm', lie: true, t: '「那天晚上我沒睡。我在算他還剩多少藥。」', note: '魅力判定・你其實睡著了', if: T.bg('medic'), run: async () => { const r = await check('cha', 0, '回答'); if (r.ok) { await say(`${W('……不夠。')}低語說。`, `${Q('對，不夠。')}你說。它沒有再說話，轉身離開了。`); return 'end'; } mind(2); } },
+    { k: 'pass', lie: true, t: '【知曉】在心裡默念：「母飽則眠。」', note: '魅力判定 +30・它聽得見你的念頭', if: S.flags.knowPass, run: async () => { const r = await check('cha', 30, '暗號'); if (r.ok) { await say('它光滑的臉轉向你，像在辨認什麼。', `${W('……口縫則安。')}低語說。它對你低下頭，退進了黑暗裡。`); return 'end'; } await say(`${W('你不是。')}低語說，${W('你只是聽說過。')}`); mind(2); } },
+    { k: 'ask', t: '「你們用什麼認出彼此？」', note: '意志判定', if: !S.flags.knowPass && T.low(e) && !T.silent(e), run: async () => { const r = await check('wil', 0, '逼問'); if (r.ok) { await say('它在你的腦子裡掙扎，像一條被釘住的魚。然後，不是它想說，是你從它的低語裡撈出了那句話：', `${W('母飽則眠。口縫則安。')}`); S.flags.knowPass = 1; sys('得知了「信徒的暗號」', 'good'); } else mind(2, '你想從它腦子裡拿東西，它從你腦子裡拿走了更多。'); } },
     { k: 'quiet', t: '「現在是誰在說話？」', if: T.silent(e), run: async () => { await say('它的喉嚨被你割開了，只能發出漏氣的嘶聲。它摸著自己光滑的臉，好像在找一張可以說話的嘴。', '它找不到。它慢慢退開了。'); return 'end'; } }
   ],
   cocoon: e => [
@@ -740,6 +748,7 @@ const TALK = {
     { k: 'mercy', t: '「我給你一個痛快。」', if: T.lame(e) || T.low(e), run: async () => { await say('它沒有反抗。它甚至把頭往你的刀口上湊了湊。'); e.die = '你做得很乾淨。這是你在這下面唯一做得很乾淨的事。'; mind(1); return 'kill'; } }
   ],
   longarm: e => [
+    { k: 'ellie', t: '【知曉】「……艾莉？」', note: '意志判定 +30・你在育嬰室裡看過這個名字', if: S.flags.knowEllie, run: async () => { const r = await check('wil', 30, '呼喚'); if (r.ok) { await say('哭聲停了。', '它慢慢從天花板上垂下來，把那張扭曲的臉湊到你面前，看了你很久很久。然後它把那兩條長得可怕的手臂收進懷裡，像一個終於被叫對名字的孩子，安靜地爬回了黑暗。'); calm(2); return 'end'; } await say('它聽見了那個名字，哭得更厲害了，厲害得整條通道都在震。'); mind(2); } },
     { k: 'hush', t: '「噓……噓……」像哄孩子一樣哄它', note: '意志判定', run: async () => { const r = await check('wil', T.bg('nun') ? 15 : 0, '安撫'); if (r.ok) { if (!e.cry) { await say('它把那兩條長得可怕的手臂收了回去，蜷成一團。它睡著了，像一個哭累了的孩子。'); return 'end'; } await say('哭聲小了下來，變成斷斷續續的抽噎。'); e.cry = 0; weaken(e, 10); } else await say('它哭得更大聲了。'); } },
     { k: 'hug', t: '張開雙臂，讓它抱你', note: '意志判定 −10・很危險', run: async () => { const r = await check('wil', -10, '擁抱'); if (r.ok) { await say('它的手臂一圈一圈地繞住你。它在你耳邊哭，哭了很久很久。你一直沒有動。', '然後它鬆開了，爬回天花板，消失在黑暗裡。你的衣服被它的眼淚濕透了，那眼淚是溫的。'); calm(2); return 'end'; } await say('它抱得太緊了。你聽見自己的骨頭一根一根地響。'); hurt(5, '長臂哭者抱著你，一直哭，直到你不再動了。'); addInj('armbreak'); } },
     { k: 'sister', t: '叫出你妹妹的名字', if: T.bg('robber'), run: async () => { await say('你喊出那個名字。你已經十年沒有喊過它了。', '哭聲突然停了。它歪著頭看你，像是在努力想起什麼。'); weaken(e, 20); mind(1); } },
@@ -760,6 +769,7 @@ const TALK = {
     { k: 'lame', t: '「你追不上我了。」', if: T.lame(e), run: async () => { await say('井番跪在地上，看著你走進升降籠。他沒有罵你。他只是撿起了他的刀，開始在磨刀石上磨，好像什麼都沒發生。'); return 'end'; } }
   ],
   hem: e => [
+    { k: 'pass', t: '【知曉】高聲說出：「母飽則眠！」', note: '他的嘴們會忍不住回應', if: S.flags.knowPass, run: async () => { await say('你的聲音在大殿裡迴盪。', '縫者臉上的嘴同時張開，像被拉動的線偶：<span class="whisper">「口縫則安。」</span>幾十張嘴異口同聲。', '有幾張嘴回答得慢了半拍，在他臉上互相撕扯。縫者痛得彎下腰，那些嘴不再聽他的了。'); weaken(e, 15); e.sanHit = 0; e.pbonus += 10; sys('縫者不再傷害你的理智，你的攻擊 +10', 'good'); } },
     { k: 'name', t: '「赫姆・瓦雷斯。」', note: '意志判定 +20', if: S.flags.knowHem, run: async () => { const r = await check('wil', 20, '真名'); if (r.ok) { await say('他臉上所有的嘴同時停了下來，然後開始尖叫，各自喊著各自的名字。', '他跪倒在地，用手抓著臉，想把那些嘴一張一張扯下來。'); return 'end'; } await say('他的嘴們只停頓了一下。'); weaken(e, 15); } },
     { k: 'mathe', t: '「她……痛嗎？」', if: T.bg('nun'), run: async () => { await say(`${Q('很痛。')}縫者說，所有的嘴都在笑，${Q('痛是好事，修女。痛是母給我們的第一樣東西。')}`); mind(2); e.pbonus += 15; sys('你的攻擊 +15', 'good'); } },
     { k: 'teacher', t: '「歐貝特教你下針。那他教過你怎麼避開動脈嗎？」', note: '洞察判定', if: T.bg('medic'), run: async () => { const r = await check('wit', 0, '診斷'); if (r.ok) { await say('你看見了：他頸側那道最舊的縫線已經發炎，底下的血管鼓得像一條蚯蚓。他的老師沒教好這一課。', '縫者也看見了你的眼神。他的手第一次抖了一下。'); e.pbonus += 20; weaken(e, 10); sys('你的攻擊 +20', 'good'); } else await say('你找不到破綻。他的針腳太完美了。'); } },
@@ -908,6 +918,7 @@ const CHIME = {
     expose: [P => `${Q(P + '在騙你。')}伊絲說，聲音不大，剛好夠所有人聽見，${Q('我跟著走了一路，這張嘴沒一句真話。')}`, P => `伊絲嗤笑一聲：${Q('這種話你也信？')}`],
     sneer: [P => `伊絲靠在牆上看戲。${Q('繼續啊，我想看你怎麼收場。')}`, P => `${Q('求啊，')}伊絲說，${Q('你最會求人了。')}`],
     gloat: [P => '伊絲笑出了聲。', P => `${Q('活該。')}伊絲說。`],
+    silent: [P => '伊絲張了張嘴，又閉上了。她瞥了你一眼，什麼都沒說。這種時候拆你的台，她也活不了。', P => '伊絲盯著你的後腦，沉默著。你知道她看穿了，你也知道她不會說。'],
     idle: [P => '伊絲翻了個白眼。', P => '伊絲把鐵錐換到了另一隻手。']
   },
   mor: {
@@ -916,6 +927,7 @@ const CHIME = {
     expose: [P => S.flags.morSpeaks ? `${Q(P + '在說謊。')}莫爾說。他沒有看你。` : '莫爾看著你，慢慢地搖了搖頭。對方看見了。'],
     sneer: [P => '莫爾抱著胳膊站在一邊，一點都沒有要幫你的意思。'],
     gloat: [P => '莫爾的喉嚨裡發出一聲悶響。你過了一會兒才明白，那是他在笑。'],
+    silent: [P => '莫爾看了你一眼。他什麼也沒表示，只是沉默地握緊了拳頭，擋在了最前面。'],
     idle: [P => '莫爾握緊了拳頭，等著。']
   },
   lorna: {
@@ -924,6 +936,7 @@ const CHIME = {
     expose: [P => `${Q('你騙人。')}蘿娜突然說，像在責備一個孩子，${Q('米雅說你在騙人。')}`],
     sneer: [P => '蘿娜背對著你們，在對襁褓小聲說話。你聽見了自己的名字。'],
     gloat: [P => `蘿娜輕輕笑了。${Q('米雅你看，說謊的人會被吃掉喔。')}`],
+    silent: [P => '蘿娜把臉埋進襁褓裡，一聲不吭。她在發抖。'],
     idle: [P => '蘿娜把襁褓抱得更緊了。']
   },
   valen: {
@@ -932,23 +945,34 @@ const CHIME = {
     expose: [P => `${Q('孩子，')}瓦倫溫柔地說，${Q('說謊是罪。')}他轉向對方：${Q(P + '在騙你。')}`],
     sneer: [P => '瓦倫只是微笑著看。他好像很想知道你能撐多久。'],
     gloat: [P => `${Q('你看，')}瓦倫輕聲說，${Q('人終究只能依靠母。')}`],
+    silent: [P => '瓦倫垂下眼睛，嘴唇動了動，終究沒有出聲。'],
     idle: [P => '瓦倫閉上眼睛，嘴唇在動。']
   }
 };
 const chimeLine = (id, k) => pick(CHIME[id][k])(S.name);
+const CULT = ['sewn', 'hem', 'faceless'];
+function isDeadly(e) { return !!e.boss || e.maxHp >= 18 || S.hp <= S.hpMax * 0.3; }
 async function chime(o, e) {
   const ps = party(); if (!ps.length) return;
+  const deadly = isDeadly(e); TALKCTX.deadly = deadly;
+  // 同伴對特定敵人的立場會蓋過信任：莫爾恨信徒，瓦倫暗中站在信徒那邊
+  const eff = id => { let t = C(id).trust; if (id === 'mor' && CULT.includes(e.id) && t >= 40) t = Math.max(t, 80); if (id === 'valen' && CULT.includes(e.id) && t < 70) t = Math.min(t, 15); return t; };
   let who = null, score = 0;
-  for (const id of ps) { const t = C(id).trust; const sc = t >= 70 ? t - 60 : t <= 30 ? 40 - t : 0; if (sc > score) { score = sc; who = id; } }
+  for (const id of ps) { const t = eff(id); const sc = t >= 70 ? t - 60 : t <= 30 ? 40 - t : 0; if (sc > score) { score = sc; who = id; } }
   if (!who) { if (R(100) <= 30) await say(chimeLine(pick(ps), 'idle')); return; }
   if (R(100) > 80) return;
-  const t = C(who).trust, nm = COMPS[who].n;
+  const t = eff(who), nm = COMPS[who].n;
+  const cultTraitor = who === 'valen' && CULT.includes(e.id) && t < 70;
+  const morHate = who === 'mor' && CULT.includes(e.id) && C(who).trust < 70;
   if (t >= 70) {
     const m = o.lie ? 20 : 15;
-    await say(chimeLine(who, o.lie ? 'back' : 'help'));
+    await say(morHate ? '莫爾盯著那張被縫住的嘴，眼眶發紅。他站到你身邊，把拳頭捏得咯咯響。不管你說的是真是假，面對這些人，他都站你這邊。' : chimeLine(who, o.lie ? 'back' : 'help'));
     TALKCTX.mods.push([m, nm]); TALKCTX.ally = who;
+  } else if (deadly && !cultTraitor) {
+    await say(chimeLine(who, 'silent'));
   } else if (o.lie) {
-    await say(chimeLine(who, 'expose'));
+    await say(cultTraitor ? `瓦倫用一種你從沒聽過的語調，對著${e.n}低聲說了一句什麼。對方立刻轉頭看向你，眼神全變了。` : chimeLine(who, 'expose'));
+    if (cultTraitor && !S.flags.suspectValen) { S.flags.suspectValen = 1; sys('你開始懷疑瓦倫', 'mind'); }
     TALKCTX.mods.push([-30, `${nm}拆穿`]); TALKCTX.foe = who; TALKCTX.exposed = true;
   } else {
     await say(chimeLine(who, 'sneer'));
@@ -959,7 +983,7 @@ async function afterChime(ctx, e, res) {
   if (!ctx || !ctx.checked) return;
   if (ctx.ally && !ctx.failed) trust(ctx.ally, 3);
   if (ctx.foe && ctx.failed) {
-    if (R(100) <= 70) { await say(chimeLine(ctx.foe, 'gloat')); mind(1, '你一直聽見那聲笑。'); }
+    if (!ctx.deadly && R(100) <= 70) { await say(chimeLine(ctx.foe, 'gloat')); mind(1, '你一直聽見那聲笑。'); }
     if (ctx.exposed && res !== 'end' && res !== 'kill' && e.hp > 0) await rage(e, `${e.n}的眼神變了。被騙過的人最危險。`);
   }
 }
@@ -1525,6 +1549,34 @@ ev('morvoice', 'omen', [1], async () => {
   mind(2); await say('你被留下的東西，總會以另一種形狀找回來。');
 }, () => S.flags.morLeft);
 
+
+ev('deadcultist', 'omen', [0, 1], async () => {
+  await say('壁龕裡跪著一具信徒的屍體。他死了很久，皮膚乾得貼在骨頭上，姿勢卻一點都沒變：左手兩根手指按著縫死的嘴唇，右手掌心朝下，像在按住什麼東西。', '他是跪著死的。到死都在比這個手勢。');
+  const v = await choose([{ t: '仔細記下他的手勢', note: '洞察判定', v: 1 }, { t: '搜他的身', v: 2 }, { t: '離開', v: 0 }], '死去的信徒');
+  if (v === 1) {
+    const r = await check('wit', 10, '記住');
+    if (r.ok) { S.flags.knowSign = 1; sys('得知了「信徒的手勢」', 'good'); await say('你跟著比了一遍。左手兩指，按住嘴唇；右手掌心向下，按住。', '手指碰到自己嘴唇的那一刻，你突然覺得很餓。'); }
+    else await say('你比了好幾次都不對。屍體的手指太僵了，你看不出按著的是哪兩根。');
+  } else if (v === 2) { await say('你掰開他的手。指骨斷了，聲音像折斷的樹枝。', '他的掌心裡握著一枚磨亮的銀幣。'); give('coin'); mind(1); }
+});
+ev('boneshop', 'loot', [1], async () => {
+  await say('一間工作室。長桌上整齊地排著骨針、羊腸線、剪刀，還有幾副剛剝好的狗骨架。牆上釘著一張人體圖，每一處關節都用紅墨水圈起來，旁邊標著數字。', '桌角放著一支小小的骨哨。', S.bg === 'medic' ? '你認得人體圖旁邊那些筆記的字跡。是你老師的。' : '');
+  const v = await choose([{ t: '拿走骨哨', v: 1 }, { t: '翻找工具和藥品', note: '洞察判定', v: 2 }, { t: '讀牆上的筆記', note: S.bg === 'medic' ? '你看得懂' : '洞察判定', v: 3 }, { t: '離開', v: 0 }], '骨匠的工作室');
+  if (v === 1) { give('whistle'); await say('你試著吹了一下。沒有聲音。', '但遠處傳來一陣爪子刮地的聲音，越來越近，然後停住了。像是在等你下令。'); }
+  else if (v === 2) { const r = await check('wit', 0, '翻找'); if (r.ok) { give('bandage'); give('herb'); } else await say('你翻到的只有線和針。還有一個罐子，裡面泡著一排眼睛。'); }
+  else if (v === 3) {
+    const r = S.bg === 'medic' ? { ok: true } : await check('wit', 0, '辨讀');
+    if (r.ok) { await say('筆記記錄的是怎樣讓縫合的肉不腐爛：要讓它餓著。吃飽的組織會排斥縫線，餓著的組織會緊緊咬住它。', '最後一行寫著：<span class="whisper">「母也是這樣。她吃飽了，就會鬆開手。」</span>'); if (!S.flags.knowSated) { S.flags.knowSated = 1; sys('得知了「母的習性」', 'good'); } if (S.bg === 'medic') mind(2, '你老師的字跡在你眼前爬動。'); }
+    else await say('字太小，太密，墨水裡混著別的東西。你看了一會兒就頭痛欲裂。');
+  }
+});
+ev('nursery', 'omen', [1, 2], async () => {
+  await say('一排排小木床。很小，小到只躺得下一個嬰兒。每一張床頭都刻著一個名字。', '大部分床是空的。最裡面那張床頭上的名字被指甲刮了一遍又一遍，刮痕一路延伸到天花板，長得不可思議。');
+  const v = await choose([{ t: '辨認那個被刮掉的名字', note: '洞察判定', v: 1 }, { t: '數一數有幾張床', v: 2 }, { t: '離開', v: 0 }], '育嬰室');
+  if (v === 1) { const r = await check('wit', 0, '辨認'); if (r.ok) { await say('在刮痕底下，還能勉強認出兩個字：<span class="q">艾莉</span>。', '天花板上的刮痕裡卡著一片指甲。很長，很細，不像是人的。'); S.flags.knowEllie = 1; sys('得知了「育嬰室裡被刮掉的名字」', 'good'); mind(1); } else await say('刮痕太深了，只剩下木頭的纖維。'); }
+  else if (v === 2) { await say('四十七張。', '你想起營地石壁上的那串劃痕，最後一組也是四十七。'); mind(2); if (inParty('lorna')) await say('蘿娜在其中一張空床邊站了很久。她把襁褓輕輕放進去，又抱了起來。'); }
+});
+
 // --- 祭壇 ---
 ev('altar', 'shrine', [0, 1, 2], async () => {
   await say('一座用骨頭和蠟燭堆成的祭壇。中間是一尊沒有臉的女人雕像，雙手捧著一個空碗。', '碗底有乾掉的血。');
@@ -1663,7 +1715,8 @@ async function camp() {
         await say('手記的字跡工整得可怕。大部分是禱詞，但最後幾頁不一樣：',
           '<span class="whisper">「第七次了。這一次，我會帶一個純潔的孩子下去。母若飽足，井將沉睡一代人，鎮上的人就安全了。為此，任何人都可以犧牲。」</span>',
           '<span class="whisper">「包括我自己嗎？主啊，請給我勇氣。我沒有。我從來沒有。」</span>');
-        await say('你把手記放回原處。瓦倫翻了個身，沒有醒。'); mind(1);
+        await say('手記最後一頁夾著一張紙條，只寫了一行：<span class="whisper">「母飽則眠。」</span>旁邊畫著兩個點，點在一張嘴的位置上。', '你把手記放回原處。瓦倫翻了個身，沒有醒。'); mind(1);
+        if (!S.flags.knowPass) { S.flags.knowPass = 1; sys('得知了「信徒的暗號」', 'good'); }
       } else { await say('瓦倫睜開了眼睛。', '<span class="q">「孩子，」</span>他輕聲說，<span class="q">「有些東西，知道了就回不去了。」</span>他把手記收進袍子裡，又閉上了眼睛。'); trust('valen', -25); }
     } else if (v === 'murder') {
       const who = ps.length === 1 ? ps[0] : await choose(ps.map(id => ({ t: COMPS[id].n, v: id })), '誰？');
@@ -1799,7 +1852,7 @@ async function tick() {
 }
 
 /* ================= 層門 ================= */
-const BUTCHER = { id: 'butcher', n: '井番', hp: 22, acc: 55, d: [1, 8, 2], human: true, deathT: '井番把你掛上了鉤子。你還有意識的時候，他已經開始放血了。', hitT: ['屠刀砍進你的肩膀，卡在骨頭裡。他得踩著你才拔得出來。', '他用鐵鉤勾住你的肋下，把你拖過去，像拖一扇豬肉。'], head: '戴皮面具的頭', armR: '握屠刀的右臂', intro: '', die: '井番跪倒了，皮面具掉了下來。面具底下也是一張縫起來的嘴。', loot: ['bread'] };
+const BUTCHER = { id: 'butcher', boss: true, n: '井番', hp: 22, acc: 55, d: [1, 8, 2], human: true, deathT: '井番把你掛上了鉤子。你還有意識的時候，他已經開始放血了。', hitT: ['屠刀砍進你的肩膀，卡在骨頭裡。他得踩著你才拔得出來。', '他用鐵鉤勾住你的肋下，把你拖過去，像拖一扇豬肉。'], head: '戴皮面具的頭', armR: '握屠刀的右臂', intro: '', die: '井番跪倒了，皮面具掉了下來。面具底下也是一張縫起來的嘴。', loot: ['bread'] };
 async function gate0() {
   await say('<b>棄者之層・盡頭</b>', '通道盡頭是一座鐵製升降籠，粗鏈垂進更深的黑暗。', '籠邊坐著一個戴皮面具的巨漢，腰間掛滿了鉤子。他在磨刀，頭也不抬。', '<span class="q">「下去要付錢。」</span>他說，<span class="q">「肉也行。」</span>');
   while (true) {
@@ -1829,12 +1882,13 @@ async function gate0() {
 async function gate1() {
   await say('<b>骨之祭廊・盡頭</b>', '祭廊的盡頭是一座圓形大殿。數十個縫口信徒跪成一圈，中央站著一個高瘦的男人。他的臉上縫滿了別人的嘴唇，每一張都在輕輕開合。',
     '<span class="q">「歡迎，晚來的孩子。」</span>他所有的嘴一起說，<span class="q">「我是縫者。母已經餓了很久了。」</span>');
-  const hem = { id: 'hem', injHit: ['sewn', 25], deathT: '縫者把你的嘴縫上了，然後是眼睛。他縫得很慢，很仔細。', hitT: ['他的針穿過你的嘴唇，快得你來不及叫。他退開時，你的上下唇之間多了一道線。', '他的骨刀在你臉上劃了一道，很淺，很準。<span class="q">「先標好位置。」</span>他說。'], n: '縫者', hp: 28, acc: 60, d: [1, 8, 2], human: true, sanHit: 1, head: '縫滿嘴唇的臉', extra: [{ n: '臉上那些開合的嘴', f: .3, mod: -15, eff: 'silence' }], intro: '', die: '縫者倒下了。他臉上那些嘴，一張接一張地停了下來。最後一張說：「謝謝。」' };
+  const hem = { id: 'hem', boss: true, injHit: ['sewn', 25], deathT: '縫者把你的嘴縫上了，然後是眼睛。他縫得很慢，很仔細。', hitT: ['他的針穿過你的嘴唇，快得你來不及叫。他退開時，你的上下唇之間多了一道線。', '他的骨刀在你臉上劃了一道，很淺，很準。<span class="q">「先標好位置。」</span>他說。'], n: '縫者', hp: 28, acc: 60, d: [1, 8, 2], human: true, sanHit: 1, head: '縫滿嘴唇的臉', extra: [{ n: '臉上那些開合的嘴', f: .3, mod: -15, eff: 'silence' }], intro: '', die: '縫者倒下了。他臉上那些嘴，一張接一張地停了下來。最後一張說：「謝謝。」' };
   const v = await choose([
     { t: '「赫姆・瓦雷斯！」', note: '叫出他的真名・意志判定 +20', v: 'name', if: () => S.flags.knowHem },
     { t: '戰鬥', v: 'fight' },
     { t: '跪下，加入他們', note: '他們會為你縫上嘴唇', v: 'kneel', grim: true },
-    { t: '繞過信徒的圓圈，溜向後方的階梯', note: '敏捷判定 −15', v: 'sneak' }
+    { t: '【知曉】說出暗號，混進跪拜的信徒裡', note: `魅力判定 +${S.flags.knowSign ? 30 : 15}${S.flags.knowSign ? '・你還會那個手勢' : ''}`, v: 'pass', if: () => S.flags.knowPass },
+    { t: '繞過信徒的圓圈，溜向後方的階梯', note: `敏捷判定 ${S.flags.knowSign ? '+5・你會比他們的手勢' : '−15'}`, v: 'sneak' }
   ], '縫者');
   if (v === 'name') {
     const r = await check('wil', 20, '真名');
@@ -1842,11 +1896,16 @@ async function gate1() {
     if (r.ok) { await say('他捂著臉跪倒在地。信徒們四散奔逃。你從他身邊走過，他沒有抬頭。'); calm(3); }
     else { await say('他在尖叫中朝你撲過來，但已經不成人形。'); await fight({ ...hem, hp: 14 }); }
   } else if (v === 'fight') await fight(hem);
+  else if (v === 'pass') {
+    const r = await check('cha', S.flags.knowSign ? 30 : 15, '混入');
+    if (r.ok) { await say('你跪進信徒的圓圈裡，低聲說出那句話。身邊的人點了點自己的嘴唇，回應你。', '儀式結束後，信徒們一個接一個地走下後方的階梯。你混在他們中間，誰都沒有看你一眼。'); }
+    else { await say('你身邊的信徒突然轉過頭來，盯著你沒有縫線的嘴唇。'); await fight(hem, { ambush: true }); }
+  }
   else if (v === 'kneel') {
     await say('你跪下來。信徒們圍了上來，冰冷的手按住你的頭。', '針穿過嘴唇的時候，你沒有叫。你叫不出來。'); addInj('sewn'); mind(4, '縫線把你的尖叫永遠留在了身體裡。');
     await say('縫者摸了摸你的頭。<span class="q">「好孩子。去吧，母在等你。」</span>');
   } else {
-    const r = await check('agi', -15, '潛行');
+    const r = await check('agi', S.flags.knowSign ? 5 : -15, '潛行');
     if (r.ok) await say('你沿著牆根溜過去，信徒們的禱聲蓋過了你的腳步。'); else { await say('一張嘴轉向了你。然後是所有的嘴。'); await fight(hem, { ambush: true }); }
   }
   await say('大殿後方的階梯往下延伸。走了一段之後，石階變軟了，變溫了。', '你低頭看，石頭變成了別的東西。');
@@ -1864,7 +1923,7 @@ async function gate2() {
     const r = await check('wil', 0, '忍受');
     if (r.ok) { await say('它品嚐了你，然後縮回去。好像在說：還不夠熟。'); mind(2); }
     else { await say('它捲住了你。你被拖進了那排細小的牙齒裡，又被吐了出來。'); hurt(6, '被母之舌嚐過，然後吞下。'); mind(2); }
-  } else if (v === 'fight') { await fight({ id: 'tongue', n: '母之舌', hp: 32, acc: 55, d: [2, 6, 0], parts: [{ n: '舌根', torso: 1 }, { n: '捲曲的舌尖', f: .3, mod: -15, eff: 'grip' }, { n: '細密的齒列', f: .35, mod: -10, eff: 'jaw' }], intro: '', die: '舌頭痙攣著縮回了黑暗。整條甬道都在顫抖，像是在哭。' }); }
+  } else if (v === 'fight') { await fight({ id: 'tongue', boss: true, n: '母之舌', hp: 32, acc: 55, d: [2, 6, 0], parts: [{ n: '舌根', torso: 1 }, { n: '捲曲的舌尖', f: .3, mod: -15, eff: 'grip' }, { n: '細密的齒列', f: .35, mod: -10, eff: 'jaw' }], intro: '', die: '舌頭痙攣著縮回了黑暗。整條甬道都在顫抖，像是在哭。' }); }
   else if (v === 'food') { takeFood(3); await say('舌頭捲走了食物，發出一聲饜足的嘆息，退開了。'); }
   else {
     const ps = party(); const who = ps.length === 1 ? ps[0] : await choose(ps.map(id => ({ t: COMPS[id].n, v: id })), '誰？');
@@ -1995,7 +2054,7 @@ async function climb(sated, quake) {
 async function intro() {
   mkPost('host op', '井主 ◆W3ll/Ab', `<div class="body"><h2>【安科】無光深井【飢餓・絕望・同行者】</h2>
     <p>灰沼鎮的井很深。鎮上的人把罪人、瘋子和多餘的嘴扔下去，然後蓋上石板。</p>
-    <p>本串規則：</p><p>・行動由<b>安價</b>決定。判定由 <b>1D100</b> 決定，擲出的點數小於等於目標值即成功。<br>・01–05 大成功，96–100 大失敗。<br>・ゾロ目（11、22……99）會引來井的注視。<br>・飢餓每走一間房間就會上升。火把會燒完。<br>・同伴會餓，會記仇，會在你睡著的時候做決定。<br>・死了就是死了。</p><p>魅力影響同伴的信任上升得多快，也影響所有交談的判定。戰鬥中可以「交談」：對手會認出你是什麼人，能說的話也會隨對手的處境改變。同伴會插嘴：信任你的人會替你說話，甚至幫你圓謊；不信任你的人會拆穿你，或是在一旁看你出醜。</p><p>操作：點擊畫面（或按空白鍵）推進文字；右上角「自動」會自動推進，遇到安價時停下。戰鬥中攻擊可以瞄準部位，打斷手腳會削弱敵人。</p></div>`);
+    <p>本串規則：</p><p>・行動由<b>安價</b>決定。判定由 <b>1D100</b> 決定，擲出的點數小於等於目標值即成功。<br>・01–05 大成功，96–100 大失敗。<br>・ゾロ目（11、22……99）會引來井的注視。<br>・飢餓每走一間房間就會上升。火把會燒完。<br>・同伴會餓，會記仇，會在你睡著的時候做決定。<br>・死了就是死了。</p><p>魅力影響同伴的信任上升得多快，也影響所有交談的判定。戰鬥中可以「交談」：對手會認出你是什麼人，能說的話也會隨對手的處境改變。同伴會插嘴：信任你的人會替你說話，甚至幫你圓謊；不信任你的人會拆穿你，或是在一旁看你出醜。但面對會害死所有人的強敵時，沒有人會拆你的台。</p><p>有些話要先在井裡「知曉」了才說得出口：屍體的手勢、從敵人嘴裡逼出的暗號、刻在床頭的名字。你知道的事會列在側欄。</p><p>操作：點擊畫面（或按空白鍵）推進文字；右上角「自動」會自動推進，遇到安價時停下。戰鬥中攻擊可以瞄準部位，打斷手腳會削弱敵人。</p></div>`);
   await sleep(700);
   await say('那麼，第一個安價。', '這次下井的，是什麼人？');
   const bg = await choose(Object.keys(BGS).map(k => {
