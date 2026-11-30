@@ -138,6 +138,7 @@ aside h3{font-family:var(--f-display);font-weight:400;font-size:14px;letter-spac
 .list li{display:flex;justify-content:space-between;gap:8px}
 .list .c{font-family:var(--f-mono);color:var(--ash);font-size:12px}
 .inj li{color:#d0705e}
+.lore li{color:var(--cold);font-style:italic}
 .comp{background:var(--soot);border-radius:3px;padding:8px 10px;margin-bottom:6px}
 .comp .cn{font-family:var(--f-display);font-size:16px}
 .comp .ct{color:var(--ash);font-size:12px}
@@ -315,7 +316,12 @@ const ENEMIES = [
       intro: '三個人。曾經是三個人。有人用細密的針腳把他們縫在了一起，腰對腰、肩對肩，六條腿走起路來互相絆著。三顆頭裡，一顆已經爛得只剩骨頭，一顆在無聲地尖叫，最後一顆還在對你說話：<span class="q">「救……救救我們……」</span>',
       die: '縫在一起的三個人終於倒下了，摔成一團分不開的肉。一直在求救的那顆頭，嘴唇最後動了一下，看起來像是在笑。',
       hitT: ['六隻手同時抓住了你。一隻在扯你的頭髮，一隻在摳你的眼睛。', '他們用全身的重量壓下來。你被壓在三個人底下，聞到他們腰間縫線裡腐爛的味道。'],
-      loot: ['rope', 'torch', 'bread'] }
+      loot: ['rope', 'torch', 'bread'] },
+    { id: 'iris', n: '虹色之物', hp: 18, acc: 55, d: [1, 6, 1], sanIntro: 4, sanHit: 1, parts: [{ n: '浮動的眼群', f: .35, mod: -10, eff: 'blind' }, { n: '不斷變形的軀體', torso: 1 }, { n: '深處發光的核', f: .4, mod: -30, eff: 'kill' }, { n: '伸縮的偽足', f: .4, mod: -5, eff: 'lame' }],
+      intro: '前方的空氣在發光。那不是火光，是一種你叫不出名字的顏色，像油膜，像腐爛的珍珠。<br>光的中心有一團東西。它沒有固定的形狀，表面不斷浮出又沉下去的，是眼睛、嘴巴，還有一些你的眼睛拒絕理解的結構。<br>它用你的聲音說：<span class="whisper">「我們從很遠的地方掉下來。比你們的語言還遠。」</span>',
+      die: '那團光熄滅了。剩下的東西迅速乾枯、龜裂，最後變成一堆灰白色的、像是隕石碎屑的東西。你不想碰它。',
+      deathT: '虹色之物沒有吃你。它只是把你攤開，像在閱讀一本書。你感覺到它讀到了最後一頁。',
+      hitT: ['它的偽足拂過你的臉。被碰到的地方沒有痛，只是突然變得很冷，冷得像星星之間的空隙。', '它表面的一隻眼睛和你對上了。你看見了一片沒有盡頭的黑暗，裡面漂浮著巨大的、緩慢的東西。你回過神來時，已經跪在地上，鼻子在流血。'] }
   ]
 ];
 const LOOT = [
@@ -334,9 +340,9 @@ const HINTS = {
 };
 const DIRS = [['左邊的窄道', '左側的裂縫', '左手邊的階梯'], ['正前方的拱門', '前方的長廊', '面前的鐵門'], ['右邊的坡道', '右側的排水溝', '右手邊的破牆']];
 const AMB = [
-  ['遠處有人在敲牆。敲了三下，停了。又敲了三下。', '水從頭頂滴下來，落在你的後頸上。是溫的。', '你踩到了什麼軟的東西。你決定不低頭看。', '某處傳來笑聲，很短，然後是一聲悶響。'],
-  ['骨頭在你腳下發出細碎的聲音，像是在竊竊私語。', '空氣裡有一股燒焦的甜味，像是有人在烤糖。', '牆上每隔幾步就有一張被縫住的嘴的雕刻。它們都朝著你。', '遠處的鐘響了一聲。這裡不該有鐘。'],
-  ['牆壁在呼吸。你把手貼上去，感覺到了脈搏。', '地面是濕的，而且是溫的。', '你聽見很多人在很遠的地方同時吞嚥。', '有個聲音很像你母親在叫你吃飯。']
+  ['石縫裡滲出的水是黑色的。你湊近看，水面映出的不是你的火光，是一片你不認識的星空。', '遠處有人在敲牆。敲了三下，停了。又敲了三下。', '水從頭頂滴下來，落在你的後頸上。是溫的。', '你踩到了什麼軟的東西。你決定不低頭看。', '某處傳來笑聲，很短，然後是一聲悶響。'],
+  ['你數了數走廊的拐角：四個。你回到了原點，可是你一直在直走。', '有一瞬間，你覺得是井在往上掉，而你是靜止的。', '骨頭在你腳下發出細碎的聲音，像是在竊竊私語。', '空氣裡有一股燒焦的甜味，像是有人在烤糖。', '牆上每隔幾步就有一張被縫住的嘴的雕刻。它們都朝著你。', '遠處的鐘響了一聲。這裡不該有鐘。'],
+  ['肉壁深處有光。冷的、藍白色的光，像是很遠很遠的星星。', '你聽見了一個音節。它不屬於任何語言。你的舌頭自己動了起來，想要跟著念。', '牆壁在呼吸。你把手貼上去，感覺到了脈搏。', '地面是濕的，而且是溫的。', '你聽見很多人在很遠的地方同時吞嚥。', '有個聲音很像你母親在叫你吃飯。']
 ];
 const LAYERS = [
   { n: '第一層・棄者之層', short: '棄者之層', rooms: 6 },
@@ -353,7 +359,8 @@ const ENDINGS = {
   alone: { t: '獨活', d: '你回到了地面。陽光很刺眼。你很餓，而且會一直這麼餓下去。' },
   hollow: { t: '空殼', d: '你被歸還了。被歸還的只有你的形狀。' },
   defy: { t: '蚍蜉', d: '你朝神明舉起了武器。祂甚至沒有注意到你。' },
-  light: { t: '微光', d: '井口的天空是灰的。但那是天空。' }
+  light: { t: '微光', d: '井口的天空是灰的。但那是天空。' },
+  stars: { t: '啟示', d: '你理解了，而理解無法收回。正午的天空裡布滿了星星，只有你看得見。它們全都在看著你。' }
 };
 
 /* ================= 狀態 ================= */
@@ -550,6 +557,8 @@ function ui() {
     <section><h3>傷勢</h3><ul class="list inj">${inj}</ul></section>
     <section><h3>行囊</h3><ul class="list">${inv}</ul></section>
     <section><h3>知曉</h3><ul class="list">${KNOW.filter(([k]) => S.flags[k]).map(([, n]) => `<li>${n}</li>`).join('') || '<li class="empty">你還什麼都不知道。</li>'}</ul></section>
+    ${lore() ? `<section><h3>禁忌知識 ${lore()}</h3><ul class="list lore">${(S.flags.loreList || []).map(t => `<li>${t}</li>`).join('')}</ul></section>` : ''}
+    <section><h3>名聲</h3><ul class="list">${['poor', 'cult', 'crim'].map(f => { const r = rep(f); return `<li><span>${FACN[f]}</span><span class="c">${['仇視', '敵意', '陌生', '留情', '親近'][r + 2]}</span></li>`; }).join('')}</ul></section>
     <section><h3>同行者</h3>${ps}${lost ? `<p class="lost">${lost}</p>` : ''}</section>`;
 }
 
@@ -627,7 +636,7 @@ const REACT = {
   sewn: {
     deserter: '信徒看了看你腰間的武器，緩緩搖頭。他指了指自己被縫上的嘴，然後指了指你。意思很清楚：你也會這樣。',
     robber: '信徒注意到你的眼睛在清點他身上的東西：骨刀、念珠、一枚銀扣。他把骨刀握得更緊了。',
-    nun: { t: '信徒看見你的念珠，突然跪下來，用額頭碰地。他抬起頭時，眼裡是狂喜：他以為你是來加入他們的。', acc: -15 },
+    nun: '信徒看見你的念珠，先是一愣，然後慢慢地、慢慢地笑了起來。縫線被扯得滲出血來。他用骨刀先指了指你的嘴，再指了指自己的。',
     medic: '信徒嘴邊的縫線已經化膿，下巴腫得發亮。你知道這種傷口再過幾天就會要他的命。看他的眼神，他自己也知道。'
   },
   bonedog: {
@@ -677,6 +686,12 @@ const REACT = {
     robber: '舌頭嚐到你身上的墳土，愉快地捲了一下。',
     nun: { t: '舌頭在你的念珠上停留了很久，像是在品嚐上面的禱詞。然後它嫌惡地縮了回去。', acc: -10 },
     medic: '舌頭碰到你身上的藥草味，抽搐了一下。'
+  },
+  iris: {
+    deserter: '它的表面浮出了一張臉：你扔下的那個旗手。那張臉在笑，用你從來沒聽他用過的語氣說：<span class="whisper">「我們都只是掉下來的東西。」</span>',
+    robber: '它的表面浮出一枚又一枚戒指、金牙、銀扣，都是你從墳裡挖出來的東西。它們排成一個圖案。那是一張星圖。',
+    nun: { t: '你本能地劃了一個十字。它表面所有的眼睛都轉向了你的手，饒有興味，像是在看一個很古老、很可愛的小把戲。<br><span class="whisper">「你的神，」</span>它用你的聲音說，<span class="whisper">「比我們年輕得多。」</span>', san: 1 },
+    medic: '它的表面浮出了一張又一張臉。你認得它們：你在瘟疫病房裡送走的每一個人。他們的嘴型全是同一個字，那個字不屬於任何人的語言。'
   },
   kohn: {
     deserter: `${Q('當兵的，')}柯恩把帽燈對準你的臉，${Q('我就知道你們沒一個好東西。')}`,
@@ -790,6 +805,9 @@ const TALK = {
   comp: e => [
     { k: 'sorry', t: '「……我不是故意的。」', note: '意志判定', run: async () => { const r = await check('wil', -10, '辯解'); if (r.ok) { await say(`${COMPS[e.cid].n}看著你，眼神裡最後一點東西熄滅了。對方什麼都沒說，轉身走進了黑暗。`); return 'end'; } await say(`${COMPS[e.cid].n}沒有回答。`); } }
   ],
+  iris: e => [
+    { k: 'what', t: '「你是什麼？」', note: '理智 −3・它會回答', run: async () => { await say(`${W('殘渣。')}它說，${W('星星之間的殘渣。很久以前，有東西從群星之間落下，砸穿了這片土地。你們叫它母。我們是跟著它一起掉下來的碎屑。')}`, `${W('她不是最深的。她只是一道傷口。傷口的另一邊，還有東西在睡。')}`); mind(3, '它的回答在你的腦子裡展開，大得裝不下。'); gainLore('母是從群星之間落下來的'); } }
+  ],
   kohn: e => [
     { k: 'sorry', t: '「我錯了。我只是太餓了。」', note: '魅力判定', run: async () => { const r = await check('cha', 0, '道歉'); if (r.ok) { await say(`柯恩嘆了口氣，放下了礦工鎬。${Q('我們都太餓了。')}他說，${Q('走吧，在我改變主意之前。')}`); return 'end'; } await rage(e, `${Q('你剛才可不是這麼說的。')}`); } }
   ],
@@ -810,6 +828,7 @@ function talkOptions(e) {
   } else {
     gen.push({ k: 'roar', t: '張開雙臂，發出你能發出的最大吼聲', note: '力量判定', run: async () => { const r = await check('str', 0, '威嚇'); if (r.ok) { await say('牠縮了一下。'); weaken(e, 10); } else await rage(e, '你的聲音在石壁之間撞了幾下就碎了。牠被激怒了。'); } });
   }
+  if (DEEP.includes(e.id) && lore() >= 2) gen.unshift({ k: 'syllable', t: '【禁忌】低聲念出那個不屬於人類的音節', note: `意志判定 +${lore() * 10}・理智 −2`, run: async () => { mind(2, '那個音節從你的喉嚨裡爬出來，帶走了你的一部分。'); const r = await check('wil', lore() * 10, '禁忌之名'); if (r.ok) { await say('那個音節從你嘴裡出來的時候，不像是聲音，像是一個形狀。', `${e.n}停住了。它所有的部分同時轉向你，然後退縮了，像一隻被叫出了真名的狗。`); if (e.boss) { weaken(e, 25); e.mul *= 0.6; return; } return 'end'; } await say('你念錯了。或者念對了，但聽見的不是它。'); mind(2); } });
   return [...list, ...gen].filter(o => !e.said[o.k]);
 }
 function hitLine(e, p, d) {
@@ -909,6 +928,71 @@ async function banter() {
 }
 
 
+
+/* ================= 名聲：各群體怎麼看你 ================= */
+const FACTION = { starve: 'poor', refugee: 'poor', chain: 'crim', butcher: 'crim', gang: 'crim', sewn: 'cult', faceless: 'cult', hem: 'cult' };
+const FACN = { poor: '飢民與難民', cult: '邪教徒', crim: '罪犯' };
+const REP = {
+  nun: { poor: 2, cult: -2, crim: -2 },
+  deserter: { poor: 0, cult: 0, crim: 1 },
+  robber: { poor: -1, cult: 0, crim: 2 },
+  medic: { poor: -1, cult: 1, crim: -1 }
+};
+const rep = f => (f && REP[S.bg][f]) || 0;
+const HOSTILE = {
+  nun: {
+    cult: ['他們的目光全落在你的頭巾上。上面的教會燒過他們的人。你聽見一個還沒被縫死的喉嚨嘶聲說：<span class="q">「教會的女人，話最多。女人的嘴，要先縫。」</span>', '對方盯著你的念珠，鼻孔劇烈翕張。在這下面，教會的女人不是聖職者，是祭品，而且是最好的那種。'],
+    crim: ['對方看見你的修女服，又看清了你是個女人，笑容一下子變得很難看。<span class="q">「修道院的姑娘？」</span>他舔了舔嘴唇上的裂口，<span class="q">「判我的時候，你們的人就坐在旁邊唸經。在這下面，沒有人替你的神出頭。」</span>', '<span class="q">「穿黑袍的女人。」</span>對方啐了一口，<span class="q">「上面輪不到我碰你們。下面可就難說了。」</span>他繞著你走，像在挑一塊肉。']
+  },
+  medic: {
+    crim: ['<span class="q">「鳥嘴。」</span>對方啐了一口，<span class="q">「你們在我們門上畫叉的時候，沒想過會在這下面碰面吧？」</span>'],
+    poor: ['對方看見你的鳥嘴面具，眼裡閃過的不是希望，是恐懼。在灰沼鎮，鳥嘴醫生上門，就代表這一家要被釘死了。']
+  },
+  robber: { poor: ['<span class="q">「我認得你這種人。」</span>對方說，<span class="q">「我爹下葬第二天，墳就被刨了。」</span>'] }
+};
+const RECOG = {
+  nun: { poor: async e => {
+    await say(`${e.n}撲到一半，突然停住了。他瞇起眼睛，盯著你的臉看了很久。`, `${Q('……聖克萊爾濟貧所的……艾格妮絲修女？')}他的聲音在發抖，${Q('那年冬天，你給過我一碗湯。還有我女兒。')}`);
+    const v = await choose([{ t: '「是我。你女兒呢？」', v: 1 }, { t: '「你認錯人了。」', v: 2 }, { t: '趁他放下戒心，先下手', v: 3, grim: true }], '他認出你了');
+    if (v === 1) { await say('他搖了搖頭，沒有說話。', `過了很久，他從懷裡掏出一樣東西塞給你。${Q('我一直留著。想說要是還能見到你……')}他退進了黑暗裡，${Q('別往東邊走。那邊的人已經不是人了。')}`); give(R(2) === 1 ? 'bread' : 'bandage'); calm(2); return 'peace'; }
+    if (v === 2) { await say(`他愣了一下。${Q('……是啊。')}他說，${Q('修女怎麼會到這種地方來。')}`, '他走了。你知道他沒有認錯。'); mind(1); return 'peace'; }
+    await say('你在他還在說話的時候動手了。'); const d = dmgRoll(S.weapon.d) + 2; e.hp = Math.max(1, e.hp - d); sys(`偷襲：${d} 傷害`, 'bad'); mind(3, '那碗湯的味道一直留在你嘴裡。'); trustAll(-10); return 'fight';
+  } },
+  robber: { crim: async e => {
+    await say(`${e.n}的動作停住了。${Q('……小鼠？黑市的小鼠？')}對方笑了出來，${Q('他媽的，你也被扔下來了？')}`);
+    const v = await choose([{ t: '「老規矩。我們誰都沒看見誰。」', v: 1 }, { t: '「你上次賒的帳該還了。」', note: '魅力判定', v: 2 }, { t: '趁對方笑的時候動手', v: 3, grim: true }], '老相識');
+    if (v === 1) { await say(`${Q('老規矩。')}對方讓開了路。`); return 'peace'; }
+    if (v === 2) { const r = await check('cha', 10, '討債'); if (r.ok) { await say(`對方罵了一句，還是從懷裡掏了點東西扔給你。${Q('拿去，下面就別再碰面了。')}`); give(R(2) === 1 ? 'coin' : 'torch'); return 'peace'; } await say(`${Q('帳？')}對方的臉沉了下來，${Q('在下面，死人的帳不用還。')}`); return 'fight'; }
+    await say('你動手了。對方到死都沒有收起臉上的笑。'); const d = dmgRoll(S.weapon.d) + 2; e.hp = Math.max(1, e.hp - d); sys(`偷襲：${d} 傷害`, 'bad'); mind(1); return 'fight';
+  } }
+};
+async function standing(e, opt) {
+  const fac = FACTION[e.id]; if (!fac) return null;
+  const r = rep(fac);
+  if (r >= 2 && !opt.ambush && !e.boss && RECOG[S.bg] && RECOG[S.bg][fac] && R(100) <= 35 + statVal('cha') * 10) {
+    const res = await RECOG[S.bg][fac](e);
+    if (res === 'peace') return 'talked';
+  }
+  if (r <= -1) {
+    const lines = HOSTILE[S.bg] && HOSTILE[S.bg][fac];
+    if (lines) await say(pick(lines));
+    e.acc += r <= -2 ? 10 : 5; if (r <= -2) { e.mul *= 1.2; e.hateYou = true; }
+    sys(`${FACN[fac]}對你懷有敵意：對方命中 +${r <= -2 ? 10 : 5}${r <= -2 ? '、傷害提高，而且會盯著你打' : ''}`, 'bad');
+  } else if (r >= 1) { e.acc -= 5 * r; sys(`${FACN[fac]}對你的出身留了幾分情面：對方命中 −${5 * r}`, 'good'); }
+  return null;
+}
+
+/* ================= 禁忌知識 ================= */
+function gainLore(t) {
+  S.flags.lore = (S.flags.lore || 0) + 1;
+  S.flags.loreList = S.flags.loreList || [];
+  if (t && !S.flags.loreList.includes(t)) S.flags.loreList.push(t);
+  S.sanMax = Math.max(8, S.sanMax - 1); S.san = Math.min(S.san, S.sanMax);
+  sys(`禁忌知識 +1（共 ${S.flags.lore}）：${t || ''}・理智上限 −1`, 'mind'); ui();
+}
+const lore = () => S.flags.lore || 0;
+const DEEP = ['cocoon', 'longarm', 'stitched', 'tongue', 'child', 'iris'];
+
 /* ================= 同伴插嘴 ================= */
 let TALKCTX = null;
 const CHIME = {
@@ -995,6 +1079,8 @@ async function fight(proto, opt = {}) {
   e.maxHp = proto.hp; e.pbonus = 0; e.said = {};
   const rx = REACT[e.id] && REACT[e.id][S.bg];
   if (rx) { const o = typeof rx === 'string' ? { t: rx } : rx; await say(o.t); if (o.acc) e.acc += o.acc; if (o.pb) { e.pbonus += o.pb; sys(`你的攻擊 +${o.pb}`, 'good'); } if (o.san) e.sanHit = (e.sanHit || 0) + o.san; }
+  const st = await standing(e, opt);
+  if (st) return st;
   if (e.sanIntro) mind(e.sanIntro);
   while (true) {
     if (!first) {
@@ -1032,7 +1118,7 @@ async function fight(proto, opt = {}) {
         const tv = await choose([...opts.map((o, i) => ({ t: o.t, note: o.note, v: i })), { t: '返回', v: -1 }], `對${e.n}說什麼？`);
         if (tv === -1) continue;
         const o = opts[tv]; e.said[o.k] = 1;
-        TALKCTX = { mods: [] };
+        TALKCTX = { mods: [] }; { const rr = rep(FACTION[e.id]); if (rr) TALKCTX.mods.push([rr * 5, '名聲']); }
         let res;
         try { if (o.lie || /判定/.test(o.note || '')) await chime(o, e); res = await o.run(e); }
         catch (x) { TALKCTX = null; throw x; }
@@ -1064,7 +1150,7 @@ async function fight(proto, opt = {}) {
     first = false;
     // 敵方回合
     const ps = party();
-    const tgt = ps.length && R(100) > 60 ? pick(ps) : 'you';
+    const tgt = ps.length && R(100) > (e.hateYou ? 85 : 60) ? pick(ps) : 'you';
     let acc = e.acc + (dark() ? 10 : 0) - (guard === true ? 15 : 0) + (guard === -1 ? 15 : 0);
     const hit = await rollVs(`【${e.n}的攻擊 → ${tgt === 'you' ? '你' : COMPS[tgt].n}】`, clamp(acc, 5, 95));
     if (e.cry) { await say('它的哭聲刺進你的腦子。'); mind(e.cry); }
@@ -1112,7 +1198,7 @@ function partsFor(e) {
   ];
   return [{ n: '頭部', f: .45, mod: -25, eff: 'kill' }, { n: '軀體', torso: 1 }];
 }
-const EFFN = { kill: '擊毀即死', disarm: '擊斷後傷害大減', grip: '擊斷後命中下降', lame: '擊斷後逃跑必定成功', jaw: '擊碎後傷害大減、不再撕裂', silence: '擊毀後不再傷害理智', clean: '擊破後不再感染', mercy: '它在求你' };
+const EFFN = { blind: '擊毀後命中大降', kill: '擊毀即死', disarm: '擊斷後傷害大減', grip: '擊斷後命中下降', lame: '擊斷後逃跑必定成功', jaw: '擊碎後傷害大減、不再撕裂', silence: '擊毀後不再傷害理智', clean: '擊破後不再感染', mercy: '它在求你' };
 function partNote(p) {
   const m = p.torso ? 10 : p.mod;
   const st = p.torso ? '' : p.hp >= p.hpMax ? '完好' : p.hp > p.hpMax / 2 ? '受損' : '重創';
@@ -1128,6 +1214,7 @@ async function sever(e, p) {
     jaw: `${p.n}碎了，掛在臉上晃盪。牠再也咬不動了。`,
     silence: `${p.n}被你劃開了。低語聲戛然而止，你的腦子裡突然安靜得可怕。`,
     clean: `${p.n}破了，膿液流了一地。至少它不會再噴到你身上了。`,
+    blind: `${p.n}破了，流出一種會發光的液體。${e.n}的動作變得遲疑、摸索，像是突然看不見了。`,
     mercy: `你砍下了那顆一直在求救的頭。它最後動了動嘴唇，像是在說謝謝。`
   }[p.eff];
   await say(`<b>【部位破壞】</b>${t}`);
@@ -1139,6 +1226,7 @@ async function sever(e, p) {
   else if (p.eff === 'silence') { e.sanHit = 0; e.cry = 0; }
   else if (p.eff === 'clean') { e.inf = 0; }
   else if (p.eff === 'mercy') { calm(1); }
+  else if (p.eff === 'blind') { e.acc -= 20; }
 }
 
 /* ================= 同伴 ================= */
@@ -1374,8 +1462,10 @@ ev('feast', 'fight', [0, 1], async () => {
   const v = await choose([
     { t: '後退，慢慢離開', note: '敏捷判定', v: 'back' },
     { t: '衝上去，趁他們還在吃', note: '先手，但要連打三場', v: 'f' },
+    { t: '「我是聖克萊爾濟貧所的艾格妮絲。」', note: '魅力判定 +20・他們也許還記得那碗湯', v: 'nun', if: S.bg === 'nun' },
     { t: '「我也餓了。分我一份。」', note: '人肉 ×1，理智 −2，他們不會攻擊你', v: 'join', grim: true }
   ], '進食中的飢民');
+  if (v === 'nun') { const r = await check('cha', 20, '相認'); if (r.ok) { await say('最老的那個慢慢放下了手裡的東西。他用袖子擦了擦嘴，可是擦不乾淨。', `${Q('修女，')}他低著頭說，${Q('別看我們。求你別看。')}`, '他們拖著屍體退進了黑暗。沒有人回頭。'); mind(1); return; } await say('他們不記得了。或者記得，但已經不在乎了。'); }
   if (v === 'back') { const r = await check('agi', 0, '後退'); if (r.ok) { await say('他們看著你離開，然後低下頭繼續吃。'); return; } await say('你退得太快了。他們丟下屍體撲了過來。'); }
   if (v === 'join') { await say('你蹲下來。他們讓出了一個位置，像是對待一個遲到的家人。', '沒有人說話。只有咀嚼聲。'); give('manflesh'); feed(15); mind(2); trustAll(-10); return; }
   const base = ENEMIES[0][0];
@@ -1577,6 +1667,112 @@ ev('nursery', 'omen', [1, 2], async () => {
   else if (v === 2) { await say('四十七張。', '你想起營地石壁上的那串劃痕，最後一組也是四十七。'); mind(2); if (inParty('lorna')) await say('蘿娜在其中一張空床邊站了很久。她把襁褓輕輕放進去，又抱了起來。'); }
 });
 
+
+// --- 不可名狀 ---
+ev('oldwall', 'omen', [0], async () => {
+  await say('囚室的後牆塌了一角，露出後面另一面牆。', '那面牆比灰沼鎮的任何建築都古老。石塊大得不可能由人搬動，接縫的角度怎麼看都不對：每一條線都是直的，加起來卻不是。石面上刻滿了螺旋和一些蹲伏的、有太多關節的人形。');
+  const v = await choose([{ t: '仔細研究那些刻痕', note: '洞察判定・你可能會懂', v: 1 }, { t: '用手摸那些接縫', v: 2 }, { t: '轉身離開', v: 0 }], '更古老的牆');
+  if (v === 1) { const r = await check('wit', 0, '研究'); if (r.ok) { await say('你看懂了。那些人形不是在跪拜，是在往下爬。所有的螺旋都朝向同一個點：正下方。', '這口井在灰沼鎮之前就在這裡了。在人之前就在這裡了。人只是後來搬到它的上面。'); mind(2); gainLore('井比灰沼鎮古老'); } else { await say('你盯著那些螺旋看了太久，它們開始轉動了。'); mind(3); } }
+  else if (v === 2) { await say('石頭是溫的。接縫裡有一絲極細的震動，很慢，很規律。', '像是心跳。像是很深很深的地方，有什麼東西在睡覺。'); mind(1); }
+});
+ev('angles', 'omen', [1, 2], async () => {
+  await say('這條走廊是直的，你很確定。', '你走了一百步，回頭看，入口就在你身後十步遠的地方。你又走了一百步，入口還在十步遠。牆上的火把座，你數過三次，每次都比上一次多一個。');
+  const v = await choose([{ t: '試著理解這裡的角度', note: '洞察判定・你可能會懂，懂了就回不去', v: 1 }, { t: '閉上眼睛，只數自己的腳步往前走', note: '意志判定', v: 2 }], '不可能的走廊');
+  if (v === 1) { const r = await check('wit', -10, '理解'); if (r.ok) { await say('你懂了。走廊不是彎的，是你的眼睛在把它掰直。', '你沿著那條你一直看不見的角度走了出去。出口在你的左手邊，也在你的頭頂上。'); mind(3, '你看見了那個角度，就再也看不見別的了。'); gainLore('人的眼睛會把不該直的東西掰直'); } else { await say('你在走廊裡走了很久。出來的時候，你的火把短了一大截，胃空得發痛。'); S.hunger = Math.min(100, S.hunger + 15); S.torchLeft = Math.max(0, S.torchLeft - 2); mind(2); ui(); } }
+  else { const r = await check('wil', 0, '不去看'); if (r.ok) await say('四百一十二步。你睜開眼睛，已經在走廊外面了。你決定永遠不去想剛才那段路是怎麼回事。'); else { await say('你數到一半，發現有另一個聲音在跟你一起數。比你慢半拍。'); mind(3); } }
+});
+ev('starmap', 'omen', [1, 2], async () => {
+  await say('洞頂很高，佈滿了會發光的菌斑。它們不是隨便長的：一點一點，排成了星座。', '可那不是你認識的任何一片天空。而且其中一顆星在動，非常慢，像是在往這邊靠近。');
+  const v = await choose([{ t: '記下那片星圖', note: '洞察判定', v: 1 }, { t: '盯著那顆會動的星', note: '意志判定', v: 2 }, { t: '低頭走過去', v: 0 }], '地底的星空');
+  if (v === 1) { const r = await check('wit', 0, '記錄'); if (r.ok) { await say('你把每一個點的位置刻在了自己的手臂上，用的是刀尖。你不記得自己為什麼要這麼做。'); hurt(1, '你在自己的皮膚上刻完了整片星空。'); gainLore('地底的星圖'); } else mind(2); }
+  else if (v === 2) { const r = await check('wil', 0, '凝視'); if (r.ok) { await say('那顆星停了下來。你覺得它也在看你，然後覺得無趣，移開了。', '你從來沒有這麼慶幸自己無趣過。'); gainLore('有東西在群星之間移動'); } else { await say('那顆星朝你靠近了一點。只是一點。'); mind(4, '它靠近了。它一直在靠近。'); } }
+});
+ev('blackwater', 'shrine', [0, 1, 2], async () => {
+  await say('一口小小的石井，井中之井。井水是黑的，完全不反光。', '你探頭去看，水面映出了一片夜空，掛著兩個月亮。兩個都是缺了一角的。');
+  const v = await choose([{ t: '喝一口', note: '飢餓 −30・理智 −3', v: 1 }, { t: '把手伸進去', note: '意志判定', v: 2 }, { t: '扔一枚銀幣進去許願', v: 3, if: () => has('coin') }, { t: '離開', v: 0 }], '黑水');
+  if (v === 1) { await say('水是冰的，喝下去卻像在吞一團火。你的胃安靜了，但你的腦子裡多了一片海，海上有一座城，城裡的鐘在響。'); feed(30); mind(3); gainLore('黑水下面的海與城'); }
+  else if (v === 2) { const r = await check('wil', 0, '探入'); if (r.ok) { await say('水裡沒有底。你的手一直往下，往下，直到你感覺到另一隻手輕輕碰了碰你的指尖。', '你抽回手。你的指甲變成了黑色。'); gainLore('黑水沒有底'); } else { await say('有東西握住了你的手。你花了全身的力氣才把手抽回來。'); hurt(2, '黑水把你拖了下去。'); mind(3); } }
+  else if (v === 3) { take('coin'); await say('銀幣沒有發出落水的聲音。', '過了很久很久，從很深的地方，傳來一聲很輕的「叮」。然後是另一枚銀幣被扔回來的聲音，落在你腳邊。它比你扔下去的那枚舊得多，上面的頭像你不認識，文字也是。'); give('coin'); calm(1); }
+});
+ev('tome', 'loot', [1, 2], async () => {
+  await say('一個死去的信徒蜷在角落，懷裡緊緊抱著一本書。書皮是皮革做的，摸起來有毛孔。', '書沒有標題。你翻開第一頁，上面的文字你從來沒見過，可是你讀得懂。');
+  let page = 0;
+  const pages = [
+    ['第一頁寫著：「在灰沼之前有沼，在沼之前有井，在井之前有落下之物。」', '母是從群星之間落下來的'],
+    ['第二頁畫著一個圖：一個蜷縮的巨大形體，被一圈小小的人形包圍。旁邊寫著：「餵養她，她便睡。她睡，那一位便不醒。」', '母不是最深的東西'],
+    ['第三頁只有一個詞，反覆寫了上百遍。那是一個名字。你讀出來的那一刻，書頁上的墨跡全都轉向了你。', '那一位的名字']
+  ];
+  while (page < pages.length) {
+    const v = await choose([{ t: page ? '繼續往下讀' : '讀下去', note: '理智 −3・禁忌知識 +1', v: 1 }, { t: '闔上書', v: 0 }], `無皮之書（第 ${page + 1} 頁）`);
+    if (!v) break;
+    await say(pages[page][0]); mind(3, '你讀完了。你一直讀，讀到書讀完了你。'); gainLore(pages[page][1]); page++;
+  }
+  if (page >= 3) await say('你闔上書的時候，聽見很深很深的地方，有什麼東西翻了個身。');
+});
+
+// --- 難民與囚徒 ---
+ev('refugee', 'npc', [0, 1], async () => {
+  await say('一個塌了一半的石室裡擠著七八個人：兩個老人、一個抱著嬰兒的女人，還有幾個半大的孩子。他們圍著一小撮快燒完的木炭。', '看見你的火光，他們全都縮成了一團。');
+  if (S.bg === 'nun') {
+    await say('一個老婦人突然站了起來。<span class="q">「是艾格妮絲修女！」</span>她說，<span class="q">「濟貧所的修女！」</span>', '孩子們從大人身後探出頭來。有人往火邊挪了挪，給你讓出了一個位置。');
+    const v = await choose([{ t: '坐下來，為他們禱告', v: 1 }, { t: '把食物分給孩子們', note: '食物 −1', v: 2, if: () => foodCount() > 0 }, { t: '問他們知道些什麼', v: 3 }, { t: '離開', v: 0 }], '難民');
+    if (v === 1) { await say('你帶著他們念晚禱。念到一半，老婦人哭了，然後是抱著嬰兒的女人。', '念完之後，他們把僅有的一點東西塞給你：一把乾草藥，和半塊硬得像石頭的餅。你推辭不了。'); give('herb'); give('bread'); calm(3); trustAll(5); }
+    else if (v === 2) { takeFood(1); await say('你把食物掰成小塊，一個孩子一塊。他們沒有搶，只是捧在手心裡，很慢很慢地吃。', '老婦人拉著你的手，什麼也沒說。'); calm(4); trustAll(8); }
+    else if (v === 3) { await say('<span class="q">「往下走的人都沒回來，」</span>老婦人說，<span class="q">「只有一個礦工回來過。他說井壁上有一條老礦道，可以一直爬到上面。後來他又下去了，說要去接他兒子。」</span>'); if (!S.flags.climbRoute) { S.flags.climbRoute = 1; sys('得知了「逆井礦道」', 'good'); } calm(1); }
+    return;
+  }
+  const intro = { deserter: '他們看見你的軍靴，孩子們立刻被拉到大人身後。一個男人擋在最前面，手裡握著一塊石頭。<span class="q">「我們什麼都沒有了。徵糧的時候你們已經拿走了。」</span>', robber: '他們立刻把身上的東西往衣服裡藏。<span class="q">「盜墓的，」</span>一個老人說，<span class="q">「我們還沒死呢。」</span>', medic: '女人懷裡的嬰兒在咳嗽，咳得很急。她看見你的鳥嘴面具，臉色一下子白了，可她還是抱著孩子朝你走了過來。<span class="q">「醫生……求你……」</span>' }[S.bg];
+  await say(intro);
+  const v = await choose([
+    { t: '治療那個嬰兒', note: '苦艾草或繃帶 −1・洞察判定', v: 'heal', if: () => S.bg === 'medic' && (has('herb') || has('bandage')) },
+    { t: '放下武器，表示你沒有惡意', note: '魅力判定', v: 'calm', if: () => S.bg !== 'medic' },
+    { t: '分他們一份食物', note: '食物 −1', v: 'food', if: () => foodCount() > 0 },
+    { t: '搶走他們的東西', note: '他們打不過你', v: 'rob', grim: true },
+    { t: '離開', v: 'leave' }
+  ], '難民');
+  if (v === 'heal') {
+    take(has('herb') ? 'herb' : 'bandage');
+    const r = await check('wit', 0, '診治');
+    if (r.ok) { await say('你清掉嬰兒喉嚨裡的痰，用藥草熏了很久。孩子的呼吸終於平穩了下來，睡著了。', '女人跪下來親你的手，親你的鳥嘴面具。其他人把他們最好的東西拿了出來。'); give('bread', 2); calm(3); trustAll(6); }
+    else { await say('你盡力了。', '孩子在你手裡停止了呼吸。很輕，像一根蠟燭被吹熄。', '女人沒有哭。她只是把孩子抱回去，繼續輕輕地搖。'); mind(4, '那個孩子的重量一直留在你手裡。'); }
+  } else if (v === 'calm') {
+    const r = await check('cha', 0, '示好');
+    if (r.ok) { await say('那個男人盯著你看了很久，終於放下了石頭。', '<span class="q">「往東邊走的人都沒回來，」</span>他說，<span class="q">「別往東邊走。」</span>這是他們唯一能給你的東西。'); calm(1); }
+    else await say('他們始終沒有放鬆。你離開的時候，聽見那個男人在黑暗裡哭。');
+  } else if (v === 'food') { takeFood(1); await say('你把食物放在地上，退開了。他們等你走遠了才敢去拿。'); calm(2); trustAll(5); }
+  else if (v === 'rob') { await say('你拿走了他們的木炭、一塊餅，還有那個老人藏在鞋底的銀幣。', '沒有人反抗。那個嬰兒一直在哭。'); give('bread'); give('coin'); mind(3, '嬰兒的哭聲一直跟著你。'); trustAll(-15); }
+});
+const GANG = { id: 'gang', n: '刀疤', hp: 16, acc: 55, d: [1, 6, 2], human: true, armR: '握剔骨刀的手', intro: '', die: '刀疤倒下了。另外三個囚犯看了看他，又看了看你，抓起地上的銀幣跑了。', loot: ['coin', 'bread', 'torch'], hitT: ['剔骨刀從你的肋骨之間滑了進去。他很熟練，知道哪裡沒有骨頭擋著。', '他一腳踹在你的膝蓋側面。你聽見韌帶發出一聲脆響。'] };
+ev('gang', 'npc', [0, 1], async () => {
+  await say('四個囚犯圍坐著，正在分從一具屍體上扒下來的東西。為首的那個臉上有一道從額頭劃到下巴的刀疤，他用一把剔骨刀，把銀幣一枚一枚撥成四堆。');
+  if (S.bg === 'robber') {
+    await say(`刀疤抬起頭，咧嘴笑了。${Q('小鼠？黑市的小鼠！上回那批墓磚的錢，你還欠我一半呢。')}`);
+    const v = await choose([{ t: '「錢在下面可沒用。給我點有用的，我們就扯平。」', note: '魅力判定', v: 1 }, { t: '坐下來一起分', v: 2 }, { t: '離開', v: 0 }], '刀疤');
+    if (v === 1) { const r = await check('cha', 10, '討價'); if (r.ok) { await say(`刀疤大笑。${Q('還是那張嘴！')}他扔給你一根火把和一小包東西，${Q('東邊有個縫嘴的，嘴裡藏著暗號。逼一逼就吐出來了。')}`); give('torch'); give('bandage'); } else await say(`${Q('扯平？')}刀疤收起笑容，${Q('滾吧，看在以前的份上。')}`); }
+    else if (v === 2) { await say('你們分了那些東西。刀疤把最大的那堆推給了你，算是賠墓磚的錢。'); give('coin', 2); }
+    return;
+  }
+  if (S.bg === 'deserter') {
+    await say(`刀疤打量著你的軍靴，把刀插進地板。${Q('當兵的。我們不惹當兵的，當兵的也別惹我們。')}`);
+    const v = await choose([{ t: '點點頭，繞過他們', v: 0 }, { t: '「分我一份，我替你們看著背後。」', note: '魅力判定', v: 1 }, { t: '動手', v: 2 }], '刀疤');
+    if (v === 1) { const r = await check('cha', 10, '交涉'); if (r.ok) { await say(`刀疤想了想，撥了一堆給你。${Q('成交。不過你得走前面。')}`); give('coin'); give('bread'); } else await say(`${Q('我們的背後，')}刀疤說，${Q('不用外人看。')}`); }
+    else if (v === 2) await fight(GANG);
+    return;
+  }
+  const hostile = S.bg === 'nun'
+    ? `刀疤看見你，愣了一下，然後慢慢站了起來。另外三個人也跟著站了起來。<br>${Q('看看，')}他說，${Q('教會的女人。')}他用刀尖指著你，${Q('審我的就是你們那些穿黑袍的。判我的時候，有個修女就坐在旁邊唸經，連頭都沒抬。')}<br>他慢慢繞到你的側面。他的眼神讓你想起屠宰場。`
+    : `${Q('鳥嘴。')}刀疤慢慢站了起來，${Q('你們在我家門上畫叉的時候，我老婆還活著。')}`;
+  await say(hostile);
+  const v = await choose([
+    { t: S.bg === 'nun' ? '「我沒審過任何人。我是被趕出修道院的。」' : '「畫叉的命令不是我下的。」', note: `魅力判定 −${S.bg === 'nun' ? 20 : 10}・他們很恨你這種人`, v: 1 },
+    { t: '轉身就跑', note: '敏捷判定', v: 2 },
+    { t: '先下手', v: 3 }
+  ], '刀疤');
+  if (v === 1) { const r = await check('cha', S.bg === 'nun' ? -20 : -10, '辯白'); if (r.ok) { await say(S.bg === 'nun' ? `刀疤盯著你，突然笑了。${Q('被趕出來的？哈。原來連你們自己人都不要你。')}他朝地上啐了一口，${Q('滾吧。看你可憐。')}` : `${Q('……滾。')}刀疤說，${Q('趁我還沒改主意。')}`); mind(1); return; } await say('他根本沒在聽。'); await fight(GANG, { ambush: true }); }
+  else if (v === 2) { const r = await check('agi', 0, '逃跑'); if (r.ok) await say('你跑了。身後傳來他們的笑聲和口哨聲，很久才停。'); else { await say('有人伸腳絆倒了你。'); await fight(GANG, { ambush: true }); } }
+  else await fight(GANG);
+});
+
 // --- 祭壇 ---
 ev('altar', 'shrine', [0, 1, 2], async () => {
   await say('一座用骨頭和蠟燭堆成的祭壇。中間是一尊沒有臉的女人雕像，雙手捧著一個空碗。', '碗底有乾掉的血。');
@@ -1625,7 +1821,8 @@ ev('pinned', 'npc', [0, 1], async () => {
     const r = await check('str', party().includes('mor') ? 10 : 0, '抬起石柱');
     if (!r.ok) { await say('石柱紋絲不動。你的背發出一聲響。'); hurt(2, '被石柱壓斷了脊椎。'); await say('男人哭了起來。你走的時候，他還在哭。'); mind(1); return; }
     await say('石柱滾開了。男人撐著牆站起來，大口喘氣。');
-    if (await fate('他的打算', 35)) { await say('他的手伸進懷裡。你以為他要拿食物。', '是一把刀。'); hurt(3, '被你救下的人捅死了。'); const k = Object.keys(S.items).find(x => FOODS.includes(x)); if (k) { take(k); sys(`${ITEMS[k].n} 被搶走了`, 'bad'); } await say('他一瘸一拐地跑進了黑暗。你還聽見他在說「對不起」。'); mind(2); }
+    if (S.bg === 'nun') await say(`他看清了你的臉，伸進懷裡的手縮了回來。${Q('濟貧所的修女……')}他喃喃地說，像是很羞愧。`);
+    if (await fate('他的打算', S.bg === 'nun' ? 5 : S.bg === 'medic' ? 50 : 35)) { await say('他的手伸進懷裡。你以為他要拿食物。', '是一把刀。'); hurt(3, '被你救下的人捅死了。'); const k = Object.keys(S.items).find(x => FOODS.includes(x)); if (k) { take(k); sys(`${ITEMS[k].n} 被搶走了`, 'bad'); } await say('他一瘸一拐地跑進了黑暗。你還聽見他在說「對不起」。'); mind(2); }
     else { await say('<span class="q">「謝謝……謝謝。」</span>他把一個小布包塞進你手裡，然後一瘸一拐地消失了。'); give('bread'); give('bandage'); calm(1); }
   } else if (v === 2) { await say('你翻他的口袋。他求你，然後罵你，然後又求你。'); give('bread'); give('coin'); mind(2); trustAll(-10); }
 });
@@ -1635,11 +1832,13 @@ ev('candle', 'npc', [0, 1, 2], async () => {
     const v = await choose([
       { t: '用兩枚銀幣換一根火把', v: 1, if: () => has('coin', 2) },
       { t: '用一塊食物換一根火把', v: 2, if: () => foodCount() > 0 },
+      { t: '「婆婆，是我。濟貧所的艾格妮絲。」', v: 4, if: () => S.bg === 'nun' && !S.flags.candleNun },
       { t: '「我沒有東西可以給妳。」', v: 3 },
       { t: '離開', v: 0 }
     ], '賣燭的老婦');
     if (v === 1) { take('coin', 2); give('torch'); }
     else if (v === 2) { takeFood(1); give('torch'); }
+    else if (v === 4) { S.flags.candleNun = 1; await say('老婦人停下了手。她伸出枯瘦的手指，摸了摸你的臉，摸得很仔細。', `${Q('是你啊。')}她說，白色的眼睛裡流出了眼淚，${Q('你每個禮拜四都給我留一根蠟燭。我還記得。')}`, '她把兩根最好的火把塞進你懷裡，什麼都沒有要。'); give('torch', 2); calm(2); }
     else if (v === 3) {
       await say('<span class="q">「你有的，你有的。」</span>她咯咯地笑，<span class="q">「你有回憶。給我一個好的回憶，我就給你火。」</span>');
       const w = await choose([{ t: '給她一個回憶', note: '理智 −3，獲得火把 ×2', v: 1 }, { t: '拒絕', v: 0 }]);
@@ -1738,8 +1937,26 @@ async function camp() {
     else return;
   }
 }
+const DREAMS = [
+  { t: ['你夢見自己站在井底往上看。', '井口外面不是天空，是另一口井的井底。有東西從那口井的井口往下看著你。'] },
+  { t: ['你夢見一座城。它的牆是斜的，可每一面牆看起來都是直的。', '城的中央躺著一具比山還大的屍體，它在呼吸。母蜷縮在它的肋骨之間，像一隻寄生在鯨魚身上的藤壺。'], lore: '母不是最深的東西' },
+  { t: ['你夢見星星。不是天上的星星，是在地底深處發光的星星，排成你看不懂的形狀。其中一顆對你眨了眨眼。', '你醒來時，發現自己正用指甲在石頭上刻那個形狀。'], lore: '地底的星圖' },
+  { t: ['你夢見所有被扔下井的人都在唱歌，唱的是同一個音。', '你醒來時，你也在唱。'] },
+  { t: ['你夢見灰沼鎮。鎮上的人全都站在井邊，低頭往下看。他們的眼睛裡沒有瞳孔，只有一片旋轉的星空。', '你這才明白，井不是在鎮的下面。鎮是長在井的上面。'], lore: '井比灰沼鎮古老' }
+];
+async function dream() {
+  if (R(100) > 30 + lore() * 15) return;
+  const i = S.flags.dreamN || 0; if (i >= DREAMS.length) return;
+  S.flags.dreamN = i + 1;
+  const d = DREAMS[i];
+  await say(...d.t.map(x => `<span class="whisper">${x}</span>`));
+  const r = await check('wil', 0, '從夢中醒來');
+  if (!r.ok) mind(2, '你沒有醒來。你留在了那座城裡。');
+  if (d.lore) gainLore(d.lore);
+}
 async function night() {
   await say('你閉上眼睛。黑暗裡有很多聲音，你努力不去分辨它們。');
+  await dream();
   let heal_ = 4 + (inParty('valen') ? 1 : 0);
   if (inParty('lorna')) { await say('蘿娜在你身邊輕輕唱著搖籃曲。'); calm(3); }
   if (inParty('valen')) { await say('瓦倫念完晚禱，把燈芯撥小了一點。'); calm(2); }
@@ -1939,6 +2156,8 @@ async function finale() {
     '然後你看見了她。', '她大得像一座山，蒼白得像月亮。她有很多隻手，每一隻都很溫柔。她的臉——');
   const faces = { nun: '是瑪瑟。是你妹妹的臉，像山一樣大，正對著你微笑。', deserter: '是你在戰場上扔下的那個旗手。他十七歲。他一直都是十七歲。', robber: '是你母親。你已經十年沒有回家了。', medic: '是你的老師。他的臉上還有瘟疫的黑斑，但他在笑，像是你終於來交作業了。' };
   await say(faces[S.bg]); mind(2, '你看見了她的臉。');
+  await say('然後你看見了她的身後。不，是她的裡面。', '在她蒼白的身體深處，有一片星空在緩緩旋轉。不是天上的那一片。是更深、更冷、更古老的一片。她不是神，她只是一扇門，或者一道還沒癒合的傷口。');
+  if (lore() >= 2) await say('<span class="whisper">你認得那片星空。你在夢裡見過，在書裡讀過，在自己的手臂上刻過。</span>');
   await say(`<span class="whisper">「${S.name}。」</span>她說。她的聲音從四面八方湧來，也從你的身體裡湧出來。<span class="whisper">「你走了好遠。你一定很餓吧。」</span>`);
   let sated = 0;
   // 蘿娜
@@ -1983,8 +2202,13 @@ async function finale() {
       { t: '「讓我回到地面。」', note: '她會要一個代價', v: 'wish' },
       { t: '沿著井壁的礦道往上爬', note: `${has('rope') ? '你有繩子' : '沒有繩子'}・${ps.length ? '同伴 ' + ps.map(id => COMPS[id].n).join('、') : '只有你一個人'}`, v: 'climb', if: () => S.flags.climbRoute || has('rope') },
       { t: '蘿娜握住了你的手：「讓我去吧。」', note: '她想去見米雅', v: 'lorna', if: () => inParty('lorna') && S.flags.lornaClear },
+      { t: '【禁忌】念出那顆星的名字', note: `你知道得太多了（禁忌知識 ${lore()}）`, v: 'stars', if: () => lore() >= 3 },
       { t: '舉起武器', v: 'defy' }
     ], '井底之母');
+    if (v === 'stars') {
+      await say('你張開嘴。那個音節自己從你的喉嚨深處爬了出來。', '母停住了。她所有的手都停住了。她的臉上第一次出現了你看得懂的表情：恐懼。', '因為你叫的不是她的名字。是她身後那個東西的名字。', '而它聽見了。');
+      throw new End('stars', '井把你吐了出來，像是怕你。你躺在灰沼鎮的廣場上，所有人都圍著你。你張開嘴想說話，說出口的卻是那個音節。廣場上所有的狗都開始哀嚎。');
+    }
     if (v === 'lorna') {
       await say('<span class="q">「我知道她已經不在了。」</span>蘿娜說，把那個木雕娃娃的頭放進你手心，<span class="q">「但她在下面一個人太久了。總得有人去陪她。」</span>', '她走向那些手。她一邊走一邊唱著那首搖籃曲，這一次，一個音都沒有走調。', '那些手接住了她。然後，慢慢地、慢慢地，縮了回去。');
       C('lorna').state = 'dead'; sated += 2; calm(2); ui(); continue;
@@ -2054,7 +2278,7 @@ async function climb(sated, quake) {
 async function intro() {
   mkPost('host op', '井主 ◆W3ll/Ab', `<div class="body"><h2>【安科】無光深井【飢餓・絕望・同行者】</h2>
     <p>灰沼鎮的井很深。鎮上的人把罪人、瘋子和多餘的嘴扔下去，然後蓋上石板。</p>
-    <p>本串規則：</p><p>・行動由<b>安價</b>決定。判定由 <b>1D100</b> 決定，擲出的點數小於等於目標值即成功。<br>・01–05 大成功，96–100 大失敗。<br>・ゾロ目（11、22……99）會引來井的注視。<br>・飢餓每走一間房間就會上升。火把會燒完。<br>・同伴會餓，會記仇，會在你睡著的時候做決定。<br>・死了就是死了。</p><p>魅力影響同伴的信任上升得多快，也影響所有交談的判定。戰鬥中可以「交談」：對手會認出你是什麼人，能說的話也會隨對手的處境改變。同伴會插嘴：信任你的人會替你說話，甚至幫你圓謊；不信任你的人會拆穿你，或是在一旁看你出醜。但面對會害死所有人的強敵時，沒有人會拆你的台。</p><p>有些話要先在井裡「知曉」了才說得出口：屍體的手勢、從敵人嘴裡逼出的暗號、刻在床頭的名字。你知道的事會列在側欄。</p><p>操作：點擊畫面（或按空白鍵）推進文字；右上角「自動」會自動推進，遇到安價時停下。戰鬥中攻擊可以瞄準部位，打斷手腳會削弱敵人。</p></div>`);
+    <p>本串規則：</p><p>・行動由<b>安價</b>決定。判定由 <b>1D100</b> 決定，擲出的點數小於等於目標值即成功。<br>・01–05 大成功，96–100 大失敗。<br>・ゾロ目（11、22……99）會引來井的注視。<br>・飢餓每走一間房間就會上升。火把會燒完。<br>・同伴會餓，會記仇，會在你睡著的時候做決定。<br>・死了就是死了。</p><p>魅力影響同伴的信任上升得多快，也影響所有交談的判定。戰鬥中可以「交談」：對手會認出你是什麼人，能說的話也會隨對手的處境改變。同伴會插嘴：信任你的人會替你說話，甚至幫你圓謊；不信任你的人會拆穿你，或是在一旁看你出醜。但面對會害死所有人的強敵時，沒有人會拆你的台。</p><p>有些話要先在井裡「知曉」了才說得出口：屍體的手勢、從敵人嘴裡逼出的暗號、刻在床頭的名字。你知道的事會列在側欄。</p><p>井裡有些東西比人類古老。理解它們會得到「禁忌知識」，代價是理智的上限。你的出身也決定了飢民、邪教徒和罪犯怎麼看你。</p><p>操作：點擊畫面（或按空白鍵）推進文字；右上角「自動」會自動推進，遇到安價時停下。戰鬥中攻擊可以瞄準部位，打斷手腳會削弱敵人。</p></div>`);
   await sleep(700);
   await say('那麼，第一個安價。', '這次下井的，是什麼人？');
   const bg = await choose(Object.keys(BGS).map(k => {
