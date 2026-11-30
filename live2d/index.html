@@ -130,7 +130,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--border);border-botto
 
   <aside class="panel" id="panel">
     <h1>Live2D 相機追蹤</h1>
-    <p class="sub">讓 VTube Studio 的角色跟著你的臉轉頭、眨眼、說話，並切換表情。</p>
+    <p class="sub">讓 VTube Studio 的角色跟著你的臉轉頭、眨眼、說話，並切換表情。<a href="../vrm/" style="white-space:nowrap">改用 3D（VRM）版 →</a></p>
 
     <div class="card">
       <h2><span class="n">1</span>載入模型</h2>
@@ -954,7 +954,7 @@ function process(res) {
   const form = clamp(smileN * opts.sSmile - raw.frown * 1.2 - raw.press * 0.4 - raw.pucker * 0.6, -1, 1);
   const mouth = clamp(((raw.jaw - c.jaw) * 1.6 + raw.funnel * 0.3 - raw.close * 0.5) * opts.sMouth, 0, 1);
 
-  const gazeX = opts.optGaze ? clamp((raw.gazeX - c.gazeX) * 1.8, -1, 1) * -mir : 0;   // 本人左 → 原始畫面右
+  const gazeX = opts.optGaze ? clamp((raw.gazeX - c.gazeX) * 1.8, -1, 1) * mir : 0;   // 本人左 = 原始畫面右；鏡像時變螢幕左（已用測試影像驗證）
   const gazeY = opts.optGaze ? clamp((raw.gazeY - c.gazeY) * 1.8, -1, 1) : 0;
 
   const browSelf = { L: clamp((raw.browL - c.browL) * 1.6, -1, 1), R: clamp((raw.browR - c.browR) * 1.6, -1, 1) };
